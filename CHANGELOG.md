@@ -2,6 +2,14 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.4] — 2026-12-03
+
+### Mainīts
+
+- Atgriežoties lietotnē, MQTT brokeru un WebRTC savienojumus pārbauda un nepieciešamības gadījumā atjauno; WebRTC pārbaudei paredzēts Admin V2.60.4.
+- Augšējā joslā pievienota drošas pārlādes poga, kas saglabā lokālās darbības un brīdina par nepabeigtu ievadi un bezsaistes ierobežojumiem.
+- Skenējumu un nosūtāmo darbību saglabāšana ir atomiska; pārlādes laikā tiek gaidīti iesāktie rakstījumi un apstrādāti saņemtie apstiprinājumi.
+
 ## [2.55.3] — 2026-11-16
 
 ### Mainīts
