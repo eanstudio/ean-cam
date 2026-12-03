@@ -2,6 +2,12 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.6] — 2026-12-03
+
+### Mainīts
+
+- Galvenē palielināts gaidošo darbību rādītājs un pielāgots pārējo ikonu stilam.
+
 ## [2.55.5] — 2026-12-03
 
 ### Mainīts
