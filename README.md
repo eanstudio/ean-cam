@@ -21,6 +21,7 @@ EAN Skeneris ir mobilā svītrkodu skenera tīmekļa lietotne (PWA). Tā darboja
 5. Kameru vari ieslēgt vai izslēgt, kā arī pārslēgties starp pieejamajiem objektīviem ar pogām augšējā joslā; objektīva pārslēgšanas poga ir neaktīva, ja ierīcei pieejama tikai viena kamera. Zibspuldze ir pieejama turpat, bet kameras nosaukumu vari apskatīt iestatījumos.
 6. Pogas **+1 iesl. / +1 izsl.** pārslēdz ātro režīmu: ieslēdzot skenējums uzreiz pieskaita vienu vienību; izslēdzot pēc skenēšanas vari norādīt daudzumu.
 7. Ja savienojums pēc zvana vai atgriešanās lietotnē neatjaunojas, augšējā joslā izvēlies **Atjaunot savienojumu**. Lietotne droši pabeidz iesāktās datu saglabāšanas un pārlādējas; nenosūtītās darbības paliek ierīcē. Nepabeigta ievade var tikt zaudēta. Bezsaistē ārējās bibliotēkas pēc pārlādes var nebūt pieejamas.
+8. Augšējā joslā pie darbinieka vārda smilšu pulkstenis rāda nosūtīšanu gaidošo darbību skaitu. Savienojuma statuss norāda pieejamu sakaru kanālu, nevis garantē, ka admin panelis ir atvērts. Cenu pārbaudē vienu un to pašu nepārtraukti redzamu svītrkodu atkārtoti neapstiprina; lai to pārbaudītu vēlreiz, izņem kodu no kameras skata un tad noskenē no jauna.
 
 QR kodā ir veikala ID un attēlojamais nosaukums. Šī informācija nav šifrēta un nav piekļuves parole.
 

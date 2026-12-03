@@ -2,6 +2,13 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.5] — 2026-12-03
+
+### Mainīts
+
+- Galvenē saīsināts savienojuma statuss un gaidošo darbību skaitītājs pārvietots blakus darbinieka vārdam.
+- Cenu pārbaudē nepārtraukti redzamu svītrkodu atkārtoti neapstiprina; atkārtoti autorizācijas apstiprinājumi nerada lieku vibrāciju.
+
 ## [2.55.4] — 2026-12-03
 
 ### Mainīts

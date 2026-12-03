@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EAN Skeneris Pro V2.55.4</title>
+  <title>EAN Skeneris Pro V2.55.5</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -151,7 +151,7 @@
       <span class="mt-0.5 text-xl" aria-hidden="true">✨</span>
       <div class="min-w-0 flex-1">
         <p id="appUpdateTitle" class="text-sm font-bold text-white">Pieejama jauna lietotnes versija</p>
-        <p id="appUpdateSummary" class="mt-1 text-xs leading-relaxed text-slate-300">V2.55.4 — Savienojuma pašatjaunošana un droša lietotnes pārlāde.</p>
+        <p id="appUpdateSummary" class="mt-1 text-xs leading-relaxed text-slate-300">V2.55.5 — Ērtāka galvene un mazāk atkārtotu vibrāciju.</p>
         <div class="mt-3 flex flex-wrap justify-end gap-2">
           <button type="button" id="appUpdateLaterBtn" class="min-h-10 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-400">Vēlāk</button>
           <button type="button" id="appUpdateNowBtn" class="min-h-10 rounded-xl bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300">Atjaunināt tagad</button>
@@ -164,11 +164,19 @@
   <header id="appHeader" class="shrink-0 flex flex-col gap-1.5 border-b border-white/10 bg-slate-900 px-3 py-1.5">
     <div class="flex items-center gap-1">
       <div class="flex min-w-0 flex-1 items-center gap-1">
-        <button type="button" onclick="openDiagnosticModal()" class="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1 text-left transition active:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400" title="Pārbaudīt savienojumu" aria-label="Savienojuma statuss un darbinieka iestatījumi">
-          <span id="mqttStatusDot" class="w-3 h-3 rounded-full bg-red-500 shrink-0 transition-colors"></span>
-          <span class="min-w-0 flex-1 leading-tight">
-            <span id="displayWorkerName" class="block w-full truncate text-base leading-4 sm:leading-5 font-bold font-mono text-white">Darbinieks</span>
-            <span id="mqttStatusText" class="block w-full min-w-0 whitespace-normal break-words text-[9px] leading-[10px] font-mono text-red-300" role="status" aria-live="polite">Atvienots</span>
+        <button type="button" onclick="openDiagnosticModal()" class="flex h-10 min-w-0 flex-1 items-center rounded-xl px-1 text-left transition active:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400" title="Pārbaudīt savienojumu" aria-label="Savienojuma statuss un darbinieka iestatījumi">
+          <span class="block min-w-0 flex-1 leading-tight">
+            <span class="flex min-w-0 items-center gap-1">
+              <span id="displayWorkerName" class="min-w-0 flex-1 truncate text-base leading-4 sm:leading-5 font-bold font-mono text-white">Darbinieks</span>
+              <span id="syncBadge" class="hidden shrink-0 items-center gap-0.5 rounded-md bg-amber-500/10 px-1 py-0.5 text-amber-300" role="status" aria-live="polite">
+                <span id="unsyncedCount" class="text-[10px] leading-none font-mono font-bold tabular-nums">0</span>
+                <span aria-hidden="true" class="text-xs leading-none">⏳</span>
+              </span>
+            </span>
+            <span class="flex min-w-0 items-center gap-1">
+              <span id="mqttStatusDot" class="h-2 w-2 rounded-full bg-red-500 shrink-0 transition-colors"></span>
+              <span id="mqttStatusText" class="whitespace-nowrap text-[10px] leading-3 font-mono text-red-300" role="status" aria-live="polite">Atvienots</span>
+            </span>
           </span>
         </button>
       </div>
@@ -202,10 +210,6 @@
         </svg>
       </span>
     </button>
-    <div id="syncBadge" class="hidden h-10 w-10 shrink-0 flex items-center justify-center gap-0.5 rounded-xl border border-amber-400/20 bg-amber-500/10 text-amber-300 shadow-xs sm:h-11 sm:w-11 sm:rounded-2xl" aria-live="polite">
-      <span id="unsyncedCount" class="text-[9px] leading-none font-mono font-bold tabular-nums">0</span>
-      <span aria-hidden="true" class="text-base leading-none">⏳</span>
-    </div>
     </div>
   </header>
 
@@ -363,6 +367,7 @@
       <div class="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-1 text-xs font-mono text-left">
         <p class="text-slate-400">Veikals: <strong class="text-white" id="diagStoreName">...</strong></p>
         <p class="text-slate-400">Darbinieks: <strong class="text-white" id="diagWorkerName">...</strong></p>
+        <p class="text-slate-400">Savienojums: <strong id="diagConnectionStatus" class="text-slate-200">Atvienots</strong></p>
         <p class="text-slate-400">Atļaujas statuss: <strong id="diagAuthStatus" class="text-amber-400">Pārbauda...</strong></p>
       </div>
       <div class="space-y-2 pt-1">
@@ -790,6 +795,8 @@
     let isScanCooldown = false;
     let lastScannedCode = '';
     let lastScannedTime = 0;
+    let lastPriceCheckCode = '';
+    let lastPriceCheckSeenAt = 0;
     let pendingUnknownLabelEan = '';
     let isSavingUnknownLabelEan = false;
 
@@ -965,7 +972,10 @@
           localStorage.setItem('ean_app_mode', 'inventory');
         }
       }
-      if (previousMode !== appMode) dismissScanToast();
+      if (previousMode !== appMode) {
+        lastPriceCheckCode = '';
+        dismissScanToast();
+      }
       renderModeButtonsState();
     }
 
@@ -987,7 +997,10 @@
         return;
       }
 
-      if (mode !== appMode) dismissScanToast();
+      if (mode !== appMode) {
+        lastPriceCheckCode = '';
+        dismissScanToast();
+      }
       appMode = mode;
       localStorage.setItem('ean_app_mode', mode);
       renderModeButtonsState();
@@ -1061,6 +1074,11 @@
     function openDiagnosticModal() {
       document.getElementById('diagStoreName').innerText = getStoreDisplayName();
       document.getElementById('diagWorkerName').innerText = getWorkerName();
+      const brokerConnected = mqttLinks.some(link => link.client.connected);
+      const verifiedP2p = Array.from(p2pConns).some(conn => conn.open && p2pVerified.has(conn));
+      const unverifiedP2p = p2pOpenCount() > 0 && !verifiedP2p && !brokerConnected;
+      document.getElementById('diagConnectionStatus').innerText = brokerConnected ? 'Savienots (MQTT)' :
+        verifiedP2p ? 'Savienots (P2P)' : unverifiedP2p ? 'P2P nav pārbaudīts' : 'Atvienots';
       const statusEl = document.getElementById('diagAuthStatus');
       if (statusEl) {
         statusEl.innerText = isDeviceApproved ? "✓ Atļauts (Pilna pieeja)" : "🔒 Gaida apstiprinājumu (Viesis)";
@@ -1318,6 +1336,7 @@
     }
 
     function onAdminAuthorizationGranted(validForMs = null) {
+      const wasApproved = isDeviceApproved;
       isDeviceApproved = true;
       saveCurrentRoomApproval(true, true, validForMs);
       clearInterval(authRetryInterval);
@@ -1326,8 +1345,10 @@
       document.getElementById('pendingApprovalModal').classList.add('hidden');
       updateModesVisibility();
 
-      playAudioTone('success');
-      triggerHaptic('short');
+      if (!wasApproved) {
+        playAudioTone('success');
+        triggerHaptic('short');
+      }
       setTimeout(() => { if (!isCameraRunning) initCameraSystem(); }, 200);
     }
 
@@ -2323,22 +2344,23 @@
       const unverifiedP2p = connected && !brokerConnected && !verifiedP2p;
       if (connected) {
         dot.className = unverifiedP2p
-          ? "w-3 h-3 rounded-full bg-amber-500 shrink-0"
-          : "w-3 h-3 rounded-full bg-emerald-500 animate-pulse neon-pulse-emerald shrink-0";
+          ? "h-2 w-2 rounded-full bg-amber-500 shrink-0"
+          : "h-2 w-2 rounded-full bg-emerald-500 animate-pulse neon-pulse-emerald shrink-0";
         if (label) {
-          label.innerText = unverifiedP2p ? 'P2P nepārbaudīts' : brokerConnected ? 'Brokers savienots' : 'P2P savienots';
-          label.className = `block w-full min-w-0 whitespace-normal break-words text-[9px] leading-[10px] font-mono ${unverifiedP2p ? 'text-amber-300' : 'text-emerald-300'}`;
+          label.innerText = 'Savienots';
+          label.className = `whitespace-nowrap text-[10px] leading-3 font-mono ${unverifiedP2p ? 'text-amber-300' : 'text-emerald-300'}`;
         }
       } else {
-        dot.className = "w-3 h-3 rounded-full bg-red-500 shrink-0";
+        dot.className = "h-2 w-2 rounded-full bg-red-500 shrink-0";
         if (label) {
           label.innerText = 'Atvienots';
-          label.className = 'block w-full min-w-0 whitespace-normal break-words text-[9px] leading-[10px] font-mono text-red-300';
+          label.className = 'whitespace-nowrap text-[10px] leading-3 font-mono text-red-300';
         }
       }
       dot.setAttribute('aria-hidden', 'true');
       const control = dot.closest('button');
-      if (control) control.setAttribute('aria-label', `Savienojuma statuss: ${label ? label.innerText : (connected ? 'savienots' : 'nav savienojuma')}. Darbinieks ${getWorkerName()}, veikals ${getStoreDisplayName()}. Atvērt diagnostiku.`);
+      if (control) control.setAttribute('aria-label', `Savienojuma statuss: ${label ? label.innerText : (connected ? 'savienots' : 'nav savienojuma')}${unverifiedP2p ? ' (P2P nav pārbaudīts)' : ''}. Darbinieks ${getWorkerName()}, veikals ${getStoreDisplayName()}. Atvērt diagnostiku.`);
+      if (label) label.title = unverifiedP2p ? 'P2P savienojums nav pārbaudīts' : '';
     }
 
     let isSyncingQueue = false;
@@ -2399,7 +2421,7 @@
       const current = () => !recoverySuspended && epoch === recoveryEpoch && gen === mqttGen &&
         room === getRoomId() && document.visibilityState === 'visible';
       const label = document.getElementById('mqttStatusText');
-      if (label) label.innerText = 'Pārbauda savienojumu…';
+      if (label) label.innerText = 'Pārbauda…';
       try {
         const checks = mqttLinks.map(link => probeMqttLink(link, room, current));
         checks.push(...Array.from(p2pConns, conn => probeP2pConnection(conn, current)));
@@ -2415,7 +2437,7 @@
         console.error('Savienojuma pārbaude neizdevās:', error);
         if (current()) {
           updateConnectionStatusUI(mqttClient && mqttClient.connected);
-          if (label) label.innerText = 'Savienojuma pārbaude neizdevās';
+          if (label) { label.innerText = 'Kļūda'; label.title = 'Savienojuma pārbaude neizdevās'; }
         }
       } finally {
         recoveryInFlight = false;
@@ -2997,12 +3019,13 @@
       if (badge && label) {
         if (count > 0 && isDeviceApproved) {
           badge.classList.remove('hidden');
+          badge.classList.add('inline-flex');
           label.textContent = count > 99 ? '99+' : String(count);
           badge.setAttribute('role', 'status');
           badge.setAttribute('aria-label', `${count} darbības gaida nosūtīšanu`);
           badge.title = `${count} darbības gaida nosūtīšanu`;
         }
-        else { badge.classList.add('hidden'); }
+        else { badge.classList.add('hidden'); badge.classList.remove('inline-flex'); }
       }
     }
 
@@ -3659,6 +3682,17 @@
       if (pendingUnknownLabelEan) return;
       resetActivityTimer();
       const now = Date.now();
+      const isPriceCheck = !isDeviceApproved || appMode === 'pricecheck';
+      if (!isPriceCheck) {
+        lastPriceCheckCode = '';
+      } else if (cleanEan === lastPriceCheckCode) {
+        const stillVisible = now - lastPriceCheckSeenAt < 1500;
+        if (stillVisible) {
+          lastPriceCheckSeenAt = now;
+          return;
+        }
+        lastPriceCheckCode = '';
+      }
       if (isScanCooldown) return;
       if (cleanEan === lastScannedCode && (now - lastScannedTime < 2400)) return;
 
@@ -3669,10 +3703,12 @@
 
       triggerScanFlash();
 
-      if (!isDeviceApproved || appMode === 'pricecheck') {
+      if (isPriceCheck) {
         isScanCooldown = true;
         lastScannedCode = cleanEan;
         lastScannedTime = now;
+        lastPriceCheckCode = cleanEan;
+        lastPriceCheckSeenAt = now;
         playAudioTone(item ? 'success' : 'warning');
         triggerHaptic('short');
         showScanToast(name, cleanEan, basePriceEur, null, 0, getPhoneStockDisplayText(item, 'pricecheck'));
@@ -4040,6 +4076,7 @@
       const code = manualEanValue.trim();
       if (!code) { alert("Lūdzu, ievadiet svītrkodu!"); return; }
       document.getElementById('manualEanModal').classList.add('hidden');
+      lastPriceCheckCode = '';
       onBarcodeDetected(code);
     }
 
@@ -4782,7 +4819,7 @@
       }
     });
 
-    const APP_UPDATE_VERSION = '2.55.4';
+    const APP_UPDATE_VERSION = '2.55.5';
     const UPDATE_DISMISSED_KEY = `ean-skeneris-update-dismissed-${APP_UPDATE_VERSION}`;
     let pendingAppUpdate = null;
     let appUpdateRequested = false;
