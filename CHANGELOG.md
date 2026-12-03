@@ -2,6 +2,14 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.7] — 2026-12-03
+
+### Labots
+
+- Modālie logi un atjauninājuma paziņojums pielāgoti redzamajai ekrāna zonai un klaviatūras izmaiņām; teksta ievades laukiem nodrošināts vismaz 16 px fonts.
+- Ierobežoti nejauši pietuvināšanas žesti un uzlabota modāļu pogu skārienzona.
+- Atjaunināta PWA bezsaistes kešatmiņas versija.
+
 ## [2.55.6] — 2026-12-03
 
 ### Mainīts
