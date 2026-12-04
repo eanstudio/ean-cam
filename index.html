@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EAN Skeneris Pro V2.55.8</title>
+  <title>EAN Skeneris Pro V2.55.9</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -184,7 +184,7 @@
       <span class="mt-0.5 text-xl" aria-hidden="true">✨</span>
       <div class="min-w-0 flex-1">
         <p id="appUpdateTitle" class="text-sm font-bold text-white">Pieejama jauna lietotnes versija</p>
-        <p id="appUpdateSummary" class="mt-1 text-xs leading-relaxed text-slate-300">V2.55.8 — Drošāka EAN-13 skenēšana un vienreizējs citu formātu režīms.</p>
+        <p id="appUpdateSummary" class="mt-1 text-xs leading-relaxed text-slate-300">V2.55.9 — EAN un UPC skenēšana ar kontrolcipara pārbaudi.</p>
         <div class="mt-3 flex flex-wrap justify-end gap-2">
           <button type="button" id="appUpdateLaterBtn" class="min-h-10 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-400">Vēlāk</button>
           <button type="button" id="appUpdateNowBtn" class="min-h-10 rounded-xl bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300">Atjaunināt tagad</button>
@@ -286,7 +286,7 @@
         <div class="flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-r-2 border-emerald-400"></span></div>
       </div>
 
-      <button type="button" id="barcodeFilterBtn" onclick="toggleBarcodeFilter()" aria-pressed="false" aria-label="Atļaut citus svītrkodu formātus vienam skenējumam" class="hidden absolute bottom-2 right-2 z-20 min-h-[44px] min-w-[44px] px-3 rounded-full bg-slate-900/75 text-slate-200 backdrop-blur-sm border border-white/15 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">EAN-13</button>
+      <button type="button" id="barcodeFilterBtn" onclick="toggleBarcodeFilter()" aria-pressed="false" aria-label="Atļaut citus svītrkodu formātus vienam skenējumam" class="hidden absolute bottom-2 right-2 z-20 min-h-[44px] min-w-[44px] px-3 rounded-full bg-slate-900/75 text-slate-200 backdrop-blur-sm border border-white/15 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">EAN / UPC</button>
 
       <div id="storeQrScanOverlay" class="hidden absolute inset-x-3 top-3 z-40 bg-indigo-950/95 border border-indigo-300/40 rounded-2xl p-3 shadow-xl">
         <div class="flex items-center justify-between gap-3">
@@ -786,7 +786,7 @@
     const MQTT_BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
     let isTorchOn = false;
     let cameraTrack = null;
-    const NATIVE_BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'itf', 'code_128', 'qr_code'];
+    const NATIVE_BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'code_128', 'qr_code'];
     let allowAnyBarcodeOnce = false;
     let barcodeFilterTimer = null;
     let barcodeFilterExpiresAt = 0;
@@ -2355,7 +2355,8 @@
     function updateQtyModalStockInfo(ean = activeScanData?.ean, mode = appMode) {
       const stockInfo = document.getElementById('qtyModalStockInfo');
       if (!stockInfo) return;
-      const item = ean ? localCatalog.get(String(ean)) : null;
+      const catalogEan = activeScanData?.ean === ean ? activeScanData.catalogEan : ean;
+      const item = catalogEan ? localCatalog.get(String(catalogEan)) : null;
       const text = getPhoneStockDisplayText(item, mode);
       stockInfo.innerText = text || '';
       stockInfo.classList.toggle('hidden', !text);
@@ -3256,10 +3257,10 @@
       const button = document.getElementById('barcodeFilterBtn');
       if (!button) return;
       button.classList.toggle('hidden', !isCameraRunning || cameraController.paused || isScanningStoreQr);
-      button.textContent = allowAnyBarcodeOnce ? 'VISI (1x)' : 'EAN-13';
+      button.textContent = allowAnyBarcodeOnce ? 'VISI (1x)' : 'EAN / UPC';
       button.setAttribute('aria-pressed', String(allowAnyBarcodeOnce));
       button.setAttribute('aria-label', allowAnyBarcodeOnce
-        ? 'Atjaunot tikai EAN-13 skenēšanu'
+        ? 'Atjaunot EAN un UPC skenēšanu'
         : 'Atļaut citus svītrkodu formātus vienam skenējumam');
       for (const name of ['bg-slate-900/75', 'text-slate-200', 'backdrop-blur-sm', 'border', 'border-white/15']) {
         button.classList.toggle(name, !allowAnyBarcodeOnce);
@@ -3302,17 +3303,34 @@
       return (10 - sum % 10) % 10 === Number(code[code.length - 1]);
     }
 
+    function expandUpcEToUpcA(code) {
+      if (!/^[01]\d{7}$/.test(code)) return null;
+      const numberSystem = code[0];
+      const digits = code.slice(1, 7);
+      const last = digits[5];
+      let expanded;
+      if (last <= '2') expanded = digits.slice(0, 2) + last + '0000' + digits.slice(2, 5);
+      else if (last === '3') expanded = digits.slice(0, 3) + '00000' + digits.slice(3, 5);
+      else if (last === '4') expanded = digits.slice(0, 4) + '00000' + digits[4];
+      else expanded = digits.slice(0, 5) + '0000' + last;
+      return numberSystem + expanded + code[7];
+    }
+
     function isAllowedCameraBarcode(code, format) {
       if (format === 'ean_13') return /^\d{13}$/.test(code) && isValidGtinChecksum(code);
-      if (!allowAnyBarcodeOnce) return false;
       if (format === 'ean_8') return /^\d{8}$/.test(code) && isValidGtinChecksum(code);
       if (format === 'upc_a') return /^\d{12}$/.test(code) && isValidGtinChecksum(code);
+      if (format === 'upc_e') {
+        const expanded = expandUpcEToUpcA(code);
+        return expanded !== null && isValidGtinChecksum(expanded);
+      }
+      if (!allowAnyBarcodeOnce) return false;
       if (format === 'itf') return /^\d{14}$/.test(code) && isValidGtinChecksum(code);
       return format === 'code_128' && code.length >= 4;
     }
 
     function confirmCameraBarcode(code, format, sequence, now) {
-      if (format === 'ean_13') return true;
+      if (format !== 'itf' && format !== 'code_128') return true;
       const previous = pendingBarcodeConfirmation;
       pendingBarcodeConfirmation = { code, format, sequence, time: now };
       return Boolean(previous && previous.code === code && previous.format === format &&
@@ -3512,6 +3530,7 @@
           Html5QrcodeSupportedFormats.EAN_13,
           Html5QrcodeSupportedFormats.EAN_8,
           Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
           Html5QrcodeSupportedFormats.ITF,
           Html5QrcodeSupportedFormats.CODE_128,
           Html5QrcodeSupportedFormats.QR_CODE
@@ -3904,7 +3923,9 @@
       }
 
       dismissScanToast();
-      const item = localCatalog.get(cleanEan);
+      const catalogEan = isCameraResult && format === 'upc_a' && !localCatalog.has(cleanEan) && localCatalog.has('0' + cleanEan)
+        ? '0' + cleanEan : cleanEan;
+      const item = localCatalog.get(catalogEan);
       const name = item ? item.nosaukums : 'Nezināma prece';
       const basePriceEur = item && item.cena ? parseFloat(item.cena).toFixed(2) : '0.00';
 
@@ -3971,7 +3992,7 @@
 
       if (appMode === 'repricing') {
         isScanCooldown = true;
-        await openQtyModalVariantsB(cleanEan, name, basePriceEur, !item, 'price');
+        await openQtyModalVariantsB(cleanEan, name, basePriceEur, !item, 'price', catalogEan);
         return;
       }
 
@@ -4023,7 +4044,7 @@
       if (item) {
         playAudioTone('success');
         triggerHaptic('short');
-        await openQtyModalVariantsB(cleanEan, item.nosaukums, basePriceEur, false, 'qty');
+        await openQtyModalVariantsB(cleanEan, item.nosaukums, basePriceEur, false, 'qty', catalogEan);
       } else {
         playAudioTone('warning');
         triggerHaptic('warning');
@@ -4294,7 +4315,7 @@
       onBarcodeDetected(code);
     }
 
-    async function openQtyModalVariantsB(ean, name, basePrice, isUnknown, initialStep = 'qty') {
+    async function openQtyModalVariantsB(ean, name, basePrice, isUnknown, initialStep = 'qty', catalogEan = ean) {
       await stopCameraSafely();
       let startingPrice = basePrice;
 
@@ -4303,7 +4324,7 @@
         startingPrice = existingScan.price;
       }
 
-      activeScanData = { ean, name, basePrice, isUnknown };
+      activeScanData = { ean, name, basePrice, isUnknown, catalogEan };
       currentScanPhotos = [];
       keypadQtyValue = "1";
       keypadPriceValue = startingPrice;
@@ -5037,7 +5058,7 @@
       }
     });
 
-    const APP_UPDATE_VERSION = '2.55.8';
+    const APP_UPDATE_VERSION = '2.55.9';
     const UPDATE_DISMISSED_KEY = `ean-skeneris-update-dismissed-${APP_UPDATE_VERSION}`;
     let pendingAppUpdate = null;
     let appUpdateRequested = false;

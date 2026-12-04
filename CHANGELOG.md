@@ -2,6 +2,14 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.9] — 2026-12-04
+
+### Mainīts
+
+- Kamera pēc noklusējuma atpazīst EAN-13, EAN-8, UPC-A un UPC-E ar derīgu kontrolciparu. ITF un CODE-128 pieejami ar vienreizējo režīmu un divu nolasījumu pārbaudi.
+- UPC-A preces meklēšanai katalogā papildus pārbauda kodu ar nulli priekšā, saglabājot nolasīto UPC-A kodu.
+- Atjaunināta PWA bezsaistes kešatmiņas versija.
+
 ## [2.55.8] — 2026-12-04
 
 ### Mainīts
