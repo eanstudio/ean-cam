@@ -2,6 +2,14 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.8] — 2026-12-04
+
+### Mainīts
+
+- Kamera pēc noklusējuma pieņem tikai EAN-13 ar derīgu kontrolciparu; priekšskatījuma poga vienam skenējumam ļauj nolasīt arī citus atbalstītos formātus.
+- Citiem formātiem, izņemot EAN-13, nepieciešami divi vienādi nolasījumi 500 ms laikā; manuālā koda ievade un veikala QR skenēšana saglabāta.
+- Atjaunināta PWA bezsaistes kešatmiņas versija un uzlabota svītrkodu droša attēlošana.
+
 ## [2.55.7] — 2026-12-03
 
 ### Labots

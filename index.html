@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EAN Skeneris Pro V2.55.7</title>
+  <title>EAN Skeneris Pro V2.55.8</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -184,7 +184,7 @@
       <span class="mt-0.5 text-xl" aria-hidden="true">✨</span>
       <div class="min-w-0 flex-1">
         <p id="appUpdateTitle" class="text-sm font-bold text-white">Pieejama jauna lietotnes versija</p>
-        <p id="appUpdateSummary" class="mt-1 text-xs leading-relaxed text-slate-300">V2.55.7 — Stabilāks modāļu izkārtojums iOS ierīcēs.</p>
+        <p id="appUpdateSummary" class="mt-1 text-xs leading-relaxed text-slate-300">V2.55.8 — Drošāka EAN-13 skenēšana un vienreizējs citu formātu režīms.</p>
         <div class="mt-3 flex flex-wrap justify-end gap-2">
           <button type="button" id="appUpdateLaterBtn" class="min-h-10 rounded-xl border border-white/15 px-3 text-xs font-semibold text-slate-200 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-400">Vēlāk</button>
           <button type="button" id="appUpdateNowBtn" class="min-h-10 rounded-xl bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300">Atjaunināt tagad</button>
@@ -281,10 +281,12 @@
       <div id="reader" class="w-full h-full"></div>
       <div class="laser-viewport" id="laserContainer"><div id="scanLaserLine" class="scanner-laser-line"></div></div>
 
-      <div id="cameraReticle" class="absolute inset-x-10 inset-y-5 border-2 border-emerald-500/40 rounded-2xl pointer-events-none flex flex-col justify-between p-2 transition-colors">
+      <div id="cameraReticle" class="absolute left-10 right-24 inset-y-5 border-2 border-emerald-500/40 rounded-2xl pointer-events-none flex flex-col justify-between p-2 transition-colors">
         <div class="flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-r-2 border-emerald-400"></span></div>
         <div class="flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-r-2 border-emerald-400"></span></div>
       </div>
+
+      <button type="button" id="barcodeFilterBtn" onclick="toggleBarcodeFilter()" aria-pressed="false" aria-label="Atļaut citus svītrkodu formātus vienam skenējumam" class="hidden absolute bottom-2 right-2 z-20 min-h-[44px] min-w-[44px] px-3 rounded-full bg-slate-900/75 text-slate-200 backdrop-blur-sm border border-white/15 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">EAN-13</button>
 
       <div id="storeQrScanOverlay" class="hidden absolute inset-x-3 top-3 z-40 bg-indigo-950/95 border border-indigo-300/40 rounded-2xl p-3 shadow-xl">
         <div class="flex items-center justify-between gap-3">
@@ -784,7 +786,14 @@
     const MQTT_BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
     let isTorchOn = false;
     let cameraTrack = null;
-    const NATIVE_BARCODE_FORMATS = ['ean_13', 'ean_8', 'code_39', 'code_128', 'qr_code'];
+    const NATIVE_BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'itf', 'code_128', 'qr_code'];
+    let allowAnyBarcodeOnce = false;
+    let barcodeFilterTimer = null;
+    let barcodeFilterExpiresAt = 0;
+    let barcodeFilterGeneration = 0;
+    let barcodeDetectionSequence = 0;
+    let pendingBarcodeConfirmation = null;
+    let missingBarcodeFormatReported = false;
     const cameraController = {
       engine: 'none',
       detector: null,
@@ -1009,7 +1018,12 @@
       document.getElementById('barcodeModalItemName').innerText = decodeURIComponent(name);
       document.getElementById('barcodeModalItemPrice').innerText = `${price} €`;
       document.getElementById('barcodeModalEanCode').innerText = ean;
-      document.getElementById('barcodeSvgContainer').innerHTML = generateBarcodeSvg(ean, { width: 280, height: 75 });
+      const container = document.getElementById('barcodeSvgContainer');
+      if (/^\d{12}$/.test(ean) || !/^[0-9A-Z\-. ]+$/.test(ean)) {
+        container.textContent = 'Šo kodu nevar droši attēlot kā svītrkodu.';
+      } else {
+        container.innerHTML = generateBarcodeSvg(ean, { width: 280, height: 75 });
+      }
       document.getElementById('barcodeDisplayModal').classList.remove('hidden');
     }
 
@@ -1048,6 +1062,7 @@
         }
       }
       if (previousMode !== appMode) {
+        resetBarcodeFilter();
         lastPriceCheckCode = '';
         dismissScanToast();
       }
@@ -1073,6 +1088,7 @@
       }
 
       if (mode !== appMode) {
+        resetBarcodeFilter();
         lastPriceCheckCode = '';
         dismissScanToast();
       }
@@ -3210,6 +3226,7 @@
 
     async function stopCameraSafely() {
       isCameraRunning = false;
+      resetBarcodeFilter();
       cameraController.generation += 1;
       cameraController.paused = false;
       clearTimeout(cameraController.detectionTimer);
@@ -3232,6 +3249,83 @@
       }
       cameraTrack = null;
       document.getElementById('scanLaserLine')?.classList.add('hidden');
+      updateBarcodeFilterUI();
+    }
+
+    function updateBarcodeFilterUI() {
+      const button = document.getElementById('barcodeFilterBtn');
+      if (!button) return;
+      button.classList.toggle('hidden', !isCameraRunning || cameraController.paused || isScanningStoreQr);
+      button.textContent = allowAnyBarcodeOnce ? 'VISI (1x)' : 'EAN-13';
+      button.setAttribute('aria-pressed', String(allowAnyBarcodeOnce));
+      button.setAttribute('aria-label', allowAnyBarcodeOnce
+        ? 'Atjaunot tikai EAN-13 skenēšanu'
+        : 'Atļaut citus svītrkodu formātus vienam skenējumam');
+      for (const name of ['bg-slate-900/75', 'text-slate-200', 'backdrop-blur-sm', 'border', 'border-white/15']) {
+        button.classList.toggle(name, !allowAnyBarcodeOnce);
+      }
+      for (const name of ['bg-amber-500', 'text-slate-950', 'font-semibold']) {
+        button.classList.toggle(name, allowAnyBarcodeOnce);
+      }
+    }
+
+    function resetBarcodeFilter() {
+      clearTimeout(barcodeFilterTimer);
+      barcodeFilterTimer = null;
+      barcodeFilterExpiresAt = 0;
+      allowAnyBarcodeOnce = false;
+      pendingBarcodeConfirmation = null;
+      barcodeFilterGeneration++;
+      updateBarcodeFilterUI();
+    }
+
+    function toggleBarcodeFilter() {
+      if (!isCameraRunning || cameraController.paused || isScanningStoreQr) return;
+      if (allowAnyBarcodeOnce) {
+        resetBarcodeFilter();
+        return;
+      }
+      allowAnyBarcodeOnce = true;
+      pendingBarcodeConfirmation = null;
+      barcodeFilterGeneration++;
+      barcodeFilterExpiresAt = Date.now() + 20000;
+      barcodeFilterTimer = setTimeout(resetBarcodeFilter, 20000);
+      updateBarcodeFilterUI();
+    }
+
+    function isValidGtinChecksum(code) {
+      if (!/^\d+$/.test(code) || code.length < 2) return false;
+      let sum = 0;
+      for (let i = code.length - 2, weight = 3; i >= 0; i--, weight = weight === 3 ? 1 : 3) {
+        sum += Number(code[i]) * weight;
+      }
+      return (10 - sum % 10) % 10 === Number(code[code.length - 1]);
+    }
+
+    function isAllowedCameraBarcode(code, format) {
+      if (format === 'ean_13') return /^\d{13}$/.test(code) && isValidGtinChecksum(code);
+      if (!allowAnyBarcodeOnce) return false;
+      if (format === 'ean_8') return /^\d{8}$/.test(code) && isValidGtinChecksum(code);
+      if (format === 'upc_a') return /^\d{12}$/.test(code) && isValidGtinChecksum(code);
+      if (format === 'itf') return /^\d{14}$/.test(code) && isValidGtinChecksum(code);
+      return format === 'code_128' && code.length >= 4;
+    }
+
+    function confirmCameraBarcode(code, format, sequence, now) {
+      if (format === 'ean_13') return true;
+      const previous = pendingBarcodeConfirmation;
+      pendingBarcodeConfirmation = { code, format, sequence, time: now };
+      return Boolean(previous && previous.code === code && previous.format === format &&
+        previous.sequence !== sequence && now >= previous.time && now - previous.time <= 500);
+    }
+
+    function handleHtml5BarcodeDetected(generation, text, result) {
+      if (generation !== cameraController.generation || !isCameraRunning || cameraController.paused) return;
+      onBarcodeDetected(text, {
+        source: 'camera',
+        format: result?.result?.format?.formatName,
+        sequence: ++barcodeDetectionSequence
+      }).catch(error => console.error('[Camera] Neizdevās apstrādāt svītrkodu.', error));
     }
 
     function isIosDevice() {
@@ -3326,11 +3420,13 @@
       try {
         const video = cameraController.video;
         if (video?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          const filterGeneration = barcodeFilterGeneration;
+          const sequence = ++barcodeDetectionSequence;
           const results = await cameraController.detector.detect(video);
           for (const result of results) {
-            if (generation !== cameraController.generation || cameraController.paused) return;
+            if (generation !== cameraController.generation || cameraController.paused || filterGeneration !== barcodeFilterGeneration) return;
             if (!result.rawValue || !isBarcodeInsideScanFrame(result, video)) continue;
-            await onBarcodeDetected(result.rawValue);
+            await onBarcodeDetected(result.rawValue, { source: 'camera', format: result.format, sequence });
           }
         }
       } catch (error) {
@@ -3415,12 +3511,13 @@
         const formatsToSupport = [
           Html5QrcodeSupportedFormats.EAN_13,
           Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.ITF,
           Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
           Html5QrcodeSupportedFormats.QR_CODE
         ];
         if (!html5QrScanner) {
-          html5QrScanner = new Html5Qrcode("reader", { formatsToSupport, useBarCodeDetectorIfSupported: true });
+          html5QrScanner = new Html5Qrcode("reader", { formatsToSupport, useBarCodeDetectorIfSupported: false });
         }
         const scanConfig = {
           fps: 24,
@@ -3429,12 +3526,16 @@
         };
         try {
           const cameraConfig = getSelectedCameraConfig();
-          await html5QrScanner.start(cameraConfig, scanConfig, onBarcodeDetected, () => {});
+          const generation = cameraController.generation;
+          await html5QrScanner.start(cameraConfig, scanConfig,
+            (text, result) => handleHtml5BarcodeDetected(generation, text, result), () => {});
         } catch (firstError) {
           lastCameraError = firstError;
           await stopCameraSafely();
           if (softRefreshLocked) return;
-          await html5QrScanner.start({ facingMode: "environment" }, scanConfig, onBarcodeDetected, () => {});
+          const generation = cameraController.generation;
+          await html5QrScanner.start({ facingMode: "environment" }, scanConfig,
+            (text, result) => handleHtml5BarcodeDetected(generation, text, result), () => {});
         }
         if (softRefreshLocked) {
           await stopCameraSafely();
@@ -3494,13 +3595,15 @@
       overlay.classList.toggle('hidden', enabled);
       cameraBox.classList.toggle('camera-disabled', !enabled);
       offPrompt.classList.toggle('hidden', enabled);
+      updateBarcodeFilterUI();
     }
 
     function pauseCamera() {
       document.getElementById('cameraPausedOverlay').classList.remove('hidden');
       document.getElementById('scanLaserLine').classList.add('hidden');
+      cameraController.paused = true;
+      updateBarcodeFilterUI();
       if (cameraController.engine === 'native' && isCameraRunning) {
-        cameraController.paused = true;
         clearTimeout(cameraController.detectionTimer);
         cameraController.detectionTimer = null;
         cameraController.video?.pause();
@@ -3513,8 +3616,9 @@
       if (softRefreshLocked) return;
       document.getElementById('cameraPausedOverlay').classList.add('hidden');
       document.getElementById('scanLaserLine').classList.remove('hidden');
+      cameraController.paused = false;
+      updateBarcodeFilterUI();
       if (cameraController.engine === 'native' && isCameraRunning) {
-        cameraController.paused = false;
         const generation = cameraController.generation;
         const video = cameraController.video;
         if (!video) {
@@ -3747,14 +3851,36 @@
       }
     }
 
-    async function onBarcodeDetected(decodedText) {
+    async function onBarcodeDetected(decodedText, options = {}) {
       if (softRefreshLocked) return;
       if (isScanningStoreQr) {
         await handleStoreQrCode(decodedText);
         return;
       }
-      const cleanEan = String(decodedText || '').trim();
-      if (parseStoreQrCode(cleanEan) || /^https?:\/\//i.test(cleanEan) || cleanEan.includes('#room=')) return;
+      const isCameraResult = options.source === 'camera';
+      const format = typeof options.format === 'string' ? options.format.toLowerCase() : '';
+      const rawCode = String(decodedText || '');
+      const cleanEan = isCameraResult && format === 'code_128' ? rawCode : rawCode.trim();
+      const urlCheck = cleanEan.trim();
+      if (parseStoreQrCode(urlCheck) || /^https?:\/\//i.test(urlCheck) || urlCheck.includes('#room=')) {
+        if (isCameraResult) pendingBarcodeConfirmation = null;
+        return;
+      }
+      if (isCameraResult) {
+        if (allowAnyBarcodeOnce && Date.now() >= barcodeFilterExpiresAt) resetBarcodeFilter();
+        if (!format && !missingBarcodeFormatReported) {
+          missingBarcodeFormatReported = true;
+          console.warn('[Camera] Dekoders nenorādīja svītrkoda formātu; nolasījums ir noraidīts.');
+        }
+        if (!isAllowedCameraBarcode(rawCode, format)) {
+          pendingBarcodeConfirmation = null;
+          return;
+        }
+        if (pendingBarcodeConfirmation &&
+            (pendingBarcodeConfirmation.code !== cleanEan || pendingBarcodeConfirmation.format !== format)) {
+          pendingBarcodeConfirmation = null;
+        }
+      }
       if (!cleanEan) return;
       if (pendingUnknownLabelEan) return;
       resetActivityTimer();
@@ -3772,6 +3898,10 @@
       }
       if (isScanCooldown) return;
       if (cleanEan === lastScannedCode && (now - lastScannedTime < 2400)) return;
+      if (isCameraResult) {
+        if (!confirmCameraBarcode(cleanEan, format, options.sequence, now)) return;
+        if (allowAnyBarcodeOnce) resetBarcodeFilter();
+      }
 
       dismissScanToast();
       const item = localCatalog.get(cleanEan);
@@ -4105,16 +4235,22 @@
         };
         div.innerHTML = `
           <div class="truncate flex-1">
-            <p class="text-sm font-bold text-white truncate">${it.nosaukums}</p>
-            <p class="text-xs font-mono text-slate-400 mt-0.5">${it.ean}</p>
+            <p class="catalog-name text-sm font-bold text-white truncate"></p>
+            <p class="catalog-code text-xs font-mono text-slate-400 mt-0.5"></p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 font-mono font-bold text-xs">${priceEur} €</span>
-            <button type="button" onclick="event.stopPropagation(); showBarcodeModal('${it.ean}', '${encodeURIComponent(it.nosaukums)}', '${priceEur}')" class="p-1.5 px-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-slate-200 text-xs font-mono flex items-center justify-center border border-white/10" title="Rādīt svītrkodu ekrānā">
+            <button type="button" class="catalog-barcode p-1.5 px-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-slate-200 text-xs font-mono flex items-center justify-center border border-white/10" title="Rādīt svītrkodu ekrānā">
               <span class="font-bold tracking-tighter">||||</span>
             </button>
           </div>
         `;
+        div.querySelector('.catalog-name').textContent = it.nosaukums;
+        div.querySelector('.catalog-code').textContent = it.ean;
+        div.querySelector('.catalog-barcode').onclick = event => {
+          event.stopPropagation();
+          showBarcodeModal(it.ean, encodeURIComponent(it.nosaukums), priceEur);
+        };
         resultsContainer.appendChild(div);
       });
     }
@@ -4410,15 +4546,17 @@
         row.innerHTML = `
           <div class="min-w-0 flex-1">
             <div class="flex min-w-0 items-center gap-1.5">
-              <p class="min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-white">${it.name}</p>
+              <p class="scan-name min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-white"></p>
               ${syncStatus}
             </div>
             <div class="mt-0.5 flex min-w-0 items-center justify-between gap-2">
-              <p class="min-w-0 truncate text-[10px] sm:text-xs font-mono leading-4 text-slate-400">${it.ean} • ${timeStr}</p>
+              <p class="scan-code min-w-0 truncate text-[10px] sm:text-xs font-mono leading-4 text-slate-400"></p>
               <span class="shrink-0 whitespace-nowrap text-[10px] sm:text-xs font-mono font-semibold text-slate-300">${quantityText} <span class="text-slate-500">•</span> <span class="${priceColor}">${priceText}</span></span>
             </div>
           </div>
         `;
+        row.querySelector('.scan-name').textContent = it.name;
+        row.querySelector('.scan-code').textContent = `${it.ean} • ${timeStr}`;
         row.onkeydown = event => {
           if (event.key !== 'Enter' && event.key !== ' ') return;
           event.preventDefault();
@@ -4899,7 +5037,7 @@
       }
     });
 
-    const APP_UPDATE_VERSION = '2.55.7';
+    const APP_UPDATE_VERSION = '2.55.8';
     const UPDATE_DISMISSED_KEY = `ean-skeneris-update-dismissed-${APP_UPDATE_VERSION}`;
     let pendingAppUpdate = null;
     let appUpdateRequested = false;
