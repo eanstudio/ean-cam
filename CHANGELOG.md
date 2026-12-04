@@ -2,6 +2,14 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.11] — 2026-12-04
+
+### Mainīts
+
+- Katalogā zināmas EAN/UPC preces apstiprina uzreiz, nezināmas — pēc diviem nolasījumiem 350 ms laikā; ITF un CODE-128 vajadzīgi divi nolasījumi 400 ms laikā.
+- Native dekoders apstrādā visu kameras kadru, bet rezerves dekodera skenēšanas zona ir paplašināta.
+- Skenēšanas līnija un tās spīdums ir ierobežoti kameras rāmī; atjaunināta PWA kešatmiņas versija.
+
 ## [2.55.10] — 2026-12-04
 
 ### Mainīts

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EAN Skeneris Pro V2.55.10</title>
+  <title>EAN Skeneris Pro V2.55.11</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -42,16 +42,16 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 
   <style>
-    .laser-viewport { position: absolute; inset: 1.25rem 2rem; pointer-events: none; overflow: hidden; z-index: 10; }
+    .laser-viewport { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; z-index: 1; }
     .scanner-laser-line {
       position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #10b981;
-      box-shadow: 0 0 16px 4px rgba(16, 185, 129, 0.95); will-change: transform;
+      box-shadow: 0 0 16px 4px rgba(16, 185, 129, 0.95); will-change: top;
       animation: scanLaserGPU 1.5s ease-in-out infinite alternate;
       transition: background-color 0.3s ease, box-shadow 0.3s ease;
     }
     @keyframes scanLaserGPU {
-      0% { transform: translate3d(0, 4px, 0); opacity: 0.7; }
-      100% { transform: translate3d(0, 135px, 0); opacity: 1; }
+      0% { top: 0; opacity: 0.7; }
+      100% { top: calc(100% - 3px); opacity: 1; }
     }
     #reader video { object-fit: cover !important; border-radius: 1.5rem; width: 100% !important; height: 100% !important; }
     #cameraReticle { left: 7.5% !important; right: 7.5% !important; top: 25% !important; bottom: 25% !important; }
@@ -168,7 +168,6 @@
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     }
     #cameraBoxContainer.camera-disabled > #reader,
-    #cameraBoxContainer.camera-disabled > #laserContainer,
     #cameraBoxContainer.camera-disabled > #cameraReticle,
     #cameraBoxContainer.camera-disabled > #storeQrScanOverlay,
     #cameraBoxContainer.camera-disabled > #cameraSleepOverlay,
@@ -281,11 +280,12 @@
   <main class="flex-1 min-h-0 flex flex-col px-3 py-1 gap-2 overflow-hidden relative">
     <div id="cameraBoxContainer" class="relative w-full aspect-[4/3] min-h-[9rem] max-h-[27vh] shrink-0 bg-black rounded-3xl overflow-hidden border border-white/15 shadow-2xl flex items-center justify-center transition-all">
       <div id="reader" class="w-full h-full"></div>
-      <div class="laser-viewport" id="laserContainer"><div id="scanLaserLine" class="scanner-laser-line"></div></div>
-
       <div id="cameraReticle" class="absolute left-10 right-24 inset-y-5 border-2 border-emerald-500/40 rounded-2xl pointer-events-none flex flex-col justify-between p-2 transition-colors">
-        <div class="flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-r-2 border-emerald-400"></span></div>
-        <div class="flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-r-2 border-emerald-400"></span></div>
+        <div class="relative flex-1 min-h-0 overflow-hidden rounded-lg flex flex-col justify-between">
+          <div class="laser-viewport" id="laserContainer"><div id="scanLaserLine" class="scanner-laser-line"></div></div>
+          <div class="relative z-10 flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-r-2 border-emerald-400"></span></div>
+          <div class="relative z-10 flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-r-2 border-emerald-400"></span></div>
+        </div>
       </div>
 
       <button type="button" id="barcodeFilterBtn" onclick="toggleBarcodeFilter()" aria-pressed="false" aria-label="Atļaut citus svītrkodu formātus vienam skenējumam" class="hidden absolute bottom-2 right-2 z-20 min-h-[44px] min-w-[44px] px-3 rounded-full bg-slate-900/75 text-slate-200 backdrop-blur-sm border border-white/15 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">EAN / UPC</button>
@@ -3337,8 +3337,13 @@
     }
 
     function confirmCameraBarcode(code, format, sequence, now, found) {
+      const isLogistics = format === 'itf' || format === 'code_128';
+      if (found && !isLogistics) {
+        pendingBarcodeConfirmation = null;
+        return true;
+      }
       const previous = pendingBarcodeConfirmation;
-      const windowMs = found ? 350 : 500;
+      const windowMs = isLogistics ? 400 : 350;
       if (!previous || previous.code !== code || previous.format !== format ||
           previous.found !== found || now < previous.startedAt || now - previous.startedAt > windowMs) {
         pendingBarcodeConfirmation = { code, format, found, sequence, startedAt: now, count: 1 };
@@ -3347,7 +3352,7 @@
       if (previous.sequence === sequence) return false;
       previous.sequence = sequence;
       previous.count++;
-      if (previous.count < (found ? 2 : 3)) return false;
+      if (previous.count < 2) return false;
       pendingBarcodeConfirmation = null;
       return true;
     }
@@ -3459,10 +3464,6 @@
           for (const result of results) {
             if (generation !== cameraController.generation || cameraController.paused || filterGeneration !== barcodeFilterGeneration) return;
             if (!result.rawValue) continue;
-            if (!isBarcodeInsideScanFrame(result, video)) {
-              pendingBarcodeConfirmation = null;
-              continue;
-            }
             await onBarcodeDetected(result.rawValue, { source: 'camera', format: result.format, sequence });
           }
         }
@@ -3483,67 +3484,17 @@
       }
     }
 
-    function getCameraScanFrame(video = null) {
-      const preview = video || document.getElementById('reader');
-      const reticle = document.getElementById('cameraReticle');
-      if (!preview || !reticle) return null;
-
-      const previewRect = preview.getBoundingClientRect();
-      const reticleRect = reticle.getBoundingClientRect();
-      const left = Math.max(previewRect.left, reticleRect.left);
-      const top = Math.max(previewRect.top, reticleRect.top);
-      const right = Math.min(previewRect.right, reticleRect.right);
-      const bottom = Math.min(previewRect.bottom, reticleRect.bottom);
-      if (right <= left || bottom <= top || previewRect.width <= 0 || previewRect.height <= 0) return null;
-
-      return {
-        previewRect,
-        scanRect: { left, top, right, bottom, width: right - left, height: bottom - top }
-      };
-    }
-
-    function getHtml5QrScanBox(width, height, video) {
-      const frame = getCameraScanFrame(video);
-      if (!frame || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    function getHtml5QrScanBox(width, height) {
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
         throw new Error('Nevar noteikt redzamā skenēšanas rāmja izmērus.');
       }
 
-      const scanWidth = Math.floor(width * frame.scanRect.width / frame.previewRect.width);
-      const scanHeight = Math.floor(height * frame.scanRect.height / frame.previewRect.height);
+      const scanWidth = Math.floor(width * 0.9);
+      const scanHeight = Math.floor(height * 0.65);
       if (scanWidth <= 0 || scanHeight <= 0) {
         throw new Error('Redzamais skenēšanas rāmis ir pārāk mazs.');
       }
       return { width: scanWidth, height: scanHeight };
-    }
-
-    function isBarcodeInsideScanFrame(result, video) {
-      const box = result?.boundingBox;
-      const videoWidth = video?.videoWidth;
-      const videoHeight = video?.videoHeight;
-      if (!box || !Number.isFinite(box.x) || !Number.isFinite(box.y) ||
-          !Number.isFinite(box.width) || !Number.isFinite(box.height) ||
-          box.width <= 0 || box.height <= 0 || !videoWidth || !videoHeight) return true;
-
-      if (videoWidth > 1 && videoHeight > 1 && box.x >= 0 && box.y >= 0 &&
-          box.x + box.width <= 1 && box.y + box.height <= 1) return true;
-      if (box.x < 0 || box.y < 0 || box.x + box.width > videoWidth ||
-          box.y + box.height > videoHeight) return true;
-      if (!isScanningStoreQr && (box.x <= videoWidth * 0.02 || box.x + box.width >= videoWidth * 0.98)) return false;
-
-      const frame = getCameraScanFrame(video);
-      if (!frame) return false;
-
-      const scale = Math.max(frame.previewRect.width / videoWidth, frame.previewRect.height / videoHeight);
-      const offsetX = (frame.previewRect.width - videoWidth * scale) / 2;
-      const offsetY = (frame.previewRect.height - videoHeight * scale) / 2;
-      // Pārrēķina redzamā rāmja robežas neapgrieztā video koordinātēs.
-      const scanLeft = Math.max(0, (frame.scanRect.left - frame.previewRect.left - offsetX) / scale);
-      const scanTop = Math.max(0, (frame.scanRect.top - frame.previewRect.top - offsetY) / scale);
-      const scanRight = Math.min(videoWidth, (frame.scanRect.right - frame.previewRect.left - offsetX) / scale);
-      const scanBottom = Math.min(videoHeight, (frame.scanRect.bottom - frame.previewRect.top - offsetY) / scale);
-
-      return box.x >= scanLeft && box.y >= scanTop &&
-        box.x + box.width <= scanRight && box.y + box.height <= scanBottom;
     }
 
     async function startCameraFallback() {
@@ -3566,7 +3517,7 @@
         const scanConfig = {
           fps: 24,
           disableFlip: true,
-          qrbox: (width, height) => getHtml5QrScanBox(width, height, document.querySelector('#reader video'))
+          qrbox: getHtml5QrScanBox
         };
         try {
           const cameraConfig = getSelectedCameraConfig();
@@ -5084,8 +5035,8 @@
       }
     });
 
-    const APP_UPDATE_VERSION = '2.55.10';
-    const APP_UPDATE_SUMMARY = 'V2.55.10 — Precīzāka svītrkodu skenēšana un ātrāka lietotnes atvēršana vājā tīklā.';
+    const APP_UPDATE_VERSION = '2.55.11';
+    const APP_UPDATE_SUMMARY = 'V2.55.11 — Ātrāka zināmo preču skenēšana un uzlabots kameras rāmis.';
     const UPDATE_SEEN_VERSION_KEY = 'ean-skeneris-update-seen-version';
     const UPDATE_RELOAD_SOURCE_KEY = 'ean-skeneris-update-reload-source';
     const UPDATE_DISMISSED_KEY = `ean-skeneris-update-dismissed-${APP_UPDATE_VERSION}`;
