@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EAN Skeneris Pro V2.55.11</title>
+  <title>EAN Skeneris Pro V2.55.12</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -54,7 +54,10 @@
       100% { top: calc(100% - 3px); opacity: 1; }
     }
     #reader video { object-fit: cover !important; border-radius: 1.5rem; width: 100% !important; height: 100% !important; }
-    #cameraReticle { left: 7.5% !important; right: 7.5% !important; top: 25% !important; bottom: 25% !important; }
+    #reader.html5-camera video { object-fit: fill !important; }
+    #cameraPreview { position: absolute; inset: 0 0 3.25rem 0; }
+    #cameraBoxContainer.store-qr-mode #cameraPreview { bottom: 0; }
+    #cameraReticle { left: 5% !important; right: 5% !important; top: 17.5% !important; bottom: 17.5% !important; border: 0 !important; padding: 0 !important; }
     .numbtn:active { transform: scale(0.92); background-color: rgba(255, 255, 255, 0.25); }
     .smooth-scroll-list { -webkit-overflow-scrolling: touch; contain: content; }
     .neon-pulse-emerald { box-shadow: 0 0 10px 1px rgba(16, 185, 129, 0.8); }
@@ -115,12 +118,12 @@
       }
     }
     @media (max-height: 600px) {
-      #cameraBoxContainer { height: 18vh; min-height: 6rem; max-height: 22vh; aspect-ratio: auto; }
+      #cameraBoxContainer { height: 18vh; min-height: 8.5rem; max-height: none; aspect-ratio: auto; }
       main { gap: 0.375rem; }
       #catalogStatusCard { padding: 0.375rem 0.5rem; }
     }
     @media (max-height: 450px) {
-      #cameraBoxContainer { height: 12vh; min-height: 3rem; max-height: 17vh; }
+      #cameraBoxContainer { height: 12vh; }
       main { gap: 0.125rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
       main > div.grid button { padding-top: 0.1rem; padding-bottom: 0.1rem; }
       #catalogStatusCard { padding-top: 0.25rem; padding-bottom: 0.25rem; }
@@ -167,8 +170,7 @@
       background-color: rgb(15 23 42 / 0.95);
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     }
-    #cameraBoxContainer.camera-disabled > #reader,
-    #cameraBoxContainer.camera-disabled > #cameraReticle,
+    #cameraBoxContainer.camera-disabled > #cameraPreview,
     #cameraBoxContainer.camera-disabled > #storeQrScanOverlay,
     #cameraBoxContainer.camera-disabled > #cameraSleepOverlay,
     #cameraBoxContainer.camera-disabled > #cameraPausedOverlay,
@@ -278,13 +280,15 @@
 
   <!-- Kameras Bloks -->
   <main class="flex-1 min-h-0 flex flex-col px-3 py-1 gap-2 overflow-hidden relative">
-    <div id="cameraBoxContainer" class="relative w-full aspect-[4/3] min-h-[9rem] max-h-[27vh] shrink-0 bg-black rounded-3xl overflow-hidden border border-white/15 shadow-2xl flex items-center justify-center transition-all">
-      <div id="reader" class="w-full h-full"></div>
-      <div id="cameraReticle" class="absolute left-10 right-24 inset-y-5 border-2 border-emerald-500/40 rounded-2xl pointer-events-none flex flex-col justify-between p-2 transition-colors">
-        <div class="relative flex-1 min-h-0 overflow-hidden rounded-lg flex flex-col justify-between">
-          <div class="laser-viewport" id="laserContainer"><div id="scanLaserLine" class="scanner-laser-line"></div></div>
-          <div class="relative z-10 flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-r-2 border-emerald-400"></span></div>
-          <div class="relative z-10 flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-r-2 border-emerald-400"></span></div>
+    <div id="cameraBoxContainer" class="relative w-full aspect-[4/3] min-h-[9rem] max-h-[33vh] shrink-0 bg-black rounded-3xl overflow-hidden border border-white/15 shadow-2xl flex items-center justify-center transition-all">
+      <div id="cameraPreview">
+        <div id="reader" class="w-full h-full"></div>
+        <div id="cameraReticle" class="absolute left-10 right-24 inset-y-5 border-2 border-emerald-500/40 rounded-2xl pointer-events-none flex flex-col justify-between p-2 transition-colors">
+          <div class="relative flex-1 min-h-0 overflow-hidden rounded-lg flex flex-col justify-between">
+            <div class="laser-viewport" id="laserContainer"><div id="scanLaserLine" class="scanner-laser-line"></div></div>
+            <div class="relative z-10 flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-t-2 border-r-2 border-emerald-400"></span></div>
+            <div class="relative z-10 flex justify-between"><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-l-2 border-emerald-400"></span><span class="reticle-corner w-3.5 h-3.5 border-b-2 border-r-2 border-emerald-400"></span></div>
+          </div>
         </div>
       </div>
 
@@ -796,6 +800,10 @@
     let barcodeDetectionSequence = 0;
     let pendingBarcodeConfirmation = null;
     let missingBarcodeFormatReported = false;
+    let barcodeCropCanvas = null;
+    let barcodeCropContext = null;
+    let fallbackPreviewObserver = null;
+    let fallbackPreviewResize = null;
     const cameraController = {
       engine: 'none',
       detector: null,
@@ -3250,6 +3258,7 @@
       if (html5QrScanner) {
         try { if (html5QrScanner.isScanning) await html5QrScanner.stop(); } catch (e) {}
       }
+      clearFallbackPreviewSizing();
       cameraTrack = null;
       document.getElementById('scanLaserLine')?.classList.add('hidden');
       updateBarcodeFilterUI();
@@ -3416,7 +3425,9 @@
       video.muted = true;
       video.playsInline = true;
       video.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:1.5rem';
-      document.getElementById('reader').replaceChildren(video);
+      const reader = document.getElementById('reader');
+      reader.classList.remove('html5-camera');
+      reader.replaceChildren(video);
       video.srcObject = stream;
       cameraController.stream = stream;
       cameraController.track = stream.getVideoTracks()[0] || null;
@@ -3460,7 +3471,9 @@
         if (video?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
           const filterGeneration = barcodeFilterGeneration;
           const sequence = ++barcodeDetectionSequence;
-          const results = await cameraController.detector.detect(video);
+          const input = isScanningStoreQr ? video : getBarcodeCropCanvas(video);
+          if (!input) return;
+          const results = await cameraController.detector.detect(input);
           for (const result of results) {
             if (generation !== cameraController.generation || cameraController.paused || filterGeneration !== barcodeFilterGeneration) return;
             if (!result.rawValue) continue;
@@ -3484,6 +3497,40 @@
       }
     }
 
+    function getBarcodeCropCanvas(video) {
+      const videoRect = video.getBoundingClientRect();
+      const frameRect = document.getElementById('cameraReticle').getBoundingClientRect();
+      const videoWidth = video.videoWidth;
+      const videoHeight = video.videoHeight;
+      if (!videoWidth || !videoHeight || videoRect.width <= 0 || videoRect.height <= 0 ||
+          frameRect.width <= 0 || frameRect.height <= 0) return null;
+
+      const scale = Math.max(videoRect.width / videoWidth, videoRect.height / videoHeight);
+      const offsetX = (videoRect.width - videoWidth * scale) / 2;
+      const offsetY = (videoRect.height - videoHeight * scale) / 2;
+      const left = Math.max(videoRect.left, frameRect.left);
+      const top = Math.max(videoRect.top, frameRect.top);
+      const right = Math.min(videoRect.right, frameRect.right);
+      const bottom = Math.min(videoRect.bottom, frameRect.bottom);
+      const sx = Math.max(0, Math.ceil((left - videoRect.left - offsetX) / scale));
+      const sy = Math.max(0, Math.ceil((top - videoRect.top - offsetY) / scale));
+      const ex = Math.min(videoWidth, Math.floor((right - videoRect.left - offsetX) / scale));
+      const ey = Math.min(videoHeight, Math.floor((bottom - videoRect.top - offsetY) / scale));
+      const sw = ex - sx;
+      const sh = ey - sy;
+      if (sw <= 0 || sh <= 0) return null;
+
+      if (!barcodeCropCanvas) {
+        barcodeCropCanvas = document.createElement('canvas');
+        barcodeCropContext = barcodeCropCanvas.getContext('2d', { alpha: false });
+        if (!barcodeCropContext) throw new Error('Nevar izveidot kameras kadra apgriešanas kontekstu.');
+      }
+      if (barcodeCropCanvas.width !== sw) barcodeCropCanvas.width = sw;
+      if (barcodeCropCanvas.height !== sh) barcodeCropCanvas.height = sh;
+      barcodeCropContext.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+      return barcodeCropCanvas;
+    }
+
     function getHtml5QrScanBox(width, height) {
       if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
         throw new Error('Nevar noteikt redzamā skenēšanas rāmja izmērus.');
@@ -3495,6 +3542,43 @@
         throw new Error('Redzamais skenēšanas rāmis ir pārāk mazs.');
       }
       return { width: scanWidth, height: scanHeight };
+    }
+
+    function clearFallbackPreviewSizing() {
+      fallbackPreviewObserver?.disconnect();
+      fallbackPreviewObserver = null;
+      if (fallbackPreviewResize) window.removeEventListener('resize', fallbackPreviewResize);
+      fallbackPreviewResize = null;
+      const reader = document.getElementById('reader');
+      reader.classList.remove('html5-camera');
+      reader.style.width = '';
+      reader.style.height = '';
+      reader.style.transform = '';
+      reader.style.transformOrigin = '';
+    }
+
+    function setupFallbackPreviewSizing() {
+      const preview = document.getElementById('cameraPreview');
+      const reader = document.getElementById('reader');
+      const width = preview.clientWidth;
+      const height = preview.clientHeight;
+      if (width <= 0 || height <= 0) throw new Error('Nevar noteikt kameras priekšskatījuma izmērus.');
+
+      // Html5Qrcode fiksē qrbox izmērus kameras palaišanas brīdī.
+      reader.classList.add('html5-camera');
+      reader.style.width = `${width}px`;
+      reader.style.height = `${height}px`;
+      reader.style.transformOrigin = 'top left';
+      fallbackPreviewResize = () => {
+        const bounds = preview.getBoundingClientRect();
+        reader.style.transform = `scale(${bounds.width / width}, ${bounds.height / height})`;
+      };
+      fallbackPreviewResize();
+      window.addEventListener('resize', fallbackPreviewResize);
+      if (typeof ResizeObserver !== 'undefined') {
+        fallbackPreviewObserver = new ResizeObserver(fallbackPreviewResize);
+        fallbackPreviewObserver.observe(preview);
+      }
     }
 
     async function startCameraFallback() {
@@ -3520,6 +3604,7 @@
           qrbox: getHtml5QrScanBox
         };
         try {
+          setupFallbackPreviewSizing();
           const cameraConfig = getSelectedCameraConfig();
           const generation = cameraController.generation;
           await html5QrScanner.start(cameraConfig, scanConfig,
@@ -3528,6 +3613,7 @@
           lastCameraError = firstError;
           await stopCameraSafely();
           if (softRefreshLocked) return;
+          setupFallbackPreviewSizing();
           const generation = cameraController.generation;
           await html5QrScanner.start({ facingMode: "environment" }, scanConfig,
             (text, result) => handleHtml5BarcodeDetected(generation, text, result), () => {});
@@ -3554,6 +3640,7 @@
         console.info('[Camera] Dzinējs: Fallback html5-qrcode.');
       } catch (e) {
         lastCameraError = e;
+        clearFallbackPreviewSizing();
         console.error('[Camera] Neizdevās palaist html5-qrcode kameru.', e);
       }
     }
@@ -3712,8 +3799,9 @@
     function setStoreQrCameraBoxSize(isScanning) {
       const cameraBox = document.getElementById('cameraBoxContainer');
       if (!cameraBox) return;
+      cameraBox.classList.toggle('store-qr-mode', isScanning);
       cameraBox.classList.toggle('max-h-[45vh]', isScanning);
-      cameraBox.classList.toggle('max-h-[27vh]', !isScanning);
+      cameraBox.classList.toggle('max-h-[33vh]', !isScanning);
     }
 
     async function cancelStoreQrScan() {
@@ -5035,8 +5123,8 @@
       }
     });
 
-    const APP_UPDATE_VERSION = '2.55.11';
-    const APP_UPDATE_SUMMARY = 'V2.55.11 — Ātrāka zināmo preču skenēšana un uzlabots kameras rāmis.';
+    const APP_UPDATE_VERSION = '2.55.12';
+    const APP_UPDATE_SUMMARY = 'V2.55.12 — Lielāks kameras rāmis un skenēšana tikai tā robežās.';
     const UPDATE_SEEN_VERSION_KEY = 'ean-skeneris-update-seen-version';
     const UPDATE_RELOAD_SOURCE_KEY = 'ean-skeneris-update-reload-source';
     const UPDATE_DISMISSED_KEY = `ean-skeneris-update-dismissed-${APP_UPDATE_VERSION}`;

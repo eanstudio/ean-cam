@@ -25,6 +25,8 @@ EAN Skeneris ir mobilā svītrkodu skenera tīmekļa lietotne (PWA). Tā darboja
 
 Kamera pēc noklusējuma pieņem EAN-13, EAN-8, UPC-A un UPC-E ar derīgu kontrolciparu. Ja UPC-A katalogā nav atrodams, tiek meklēts arī 13 ciparu kods ar nulli priekšā; skenējumā saglabā nolasīto kodu. Lai vienreiz noskenētu 14 ciparu ITF (EAN-14) vai CODE-128, kameras priekšskatījumā nospied **EAN / UPC**: poga rāda **VISI (1x)**. Katalogā atrastu EAN/UPC kodu pieņem pēc viena nolasījuma; nezināmam EAN/UPC vajadzīgi divi vienādi nolasījumi 350 ms laikā, bet ITF un CODE-128 — divi 400 ms laikā. Pēc skenējuma vai 20 sekundēm atkal tiek izmantots EAN / UPC filtrs. Filtrs atiestatās arī, apturot kameru vai mainot skenera režīmu vai pārlūka cilni. Ar pogu **KODS** joprojām var ievadīt arī īsus preču kodus.
 
+Preču skenēšana izmanto zaļā rāmja apgabalu; veikala QR režīmā native dekoders izmanto pilnu kadru. Rezerves dekoderā priekšskatījums tiek pielāgots rāmja izmēriem, tāpēc attēla proporcijas var atšķirties no kameras oriģināla.
+
 Kataloga meklētājā kodu, ko nevar attēlot kā svītrkodu, nemainot tā vērtību, rāda kā tekstu ar brīdinājumu.
 
 QR kodā ir veikala ID un attēlojamais nosaukums. Šī informācija nav šifrēta un nav piekļuves parole.

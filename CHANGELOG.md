@@ -2,6 +2,14 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.12] — 2026-12-04
+
+### Mainīts
+
+- Palielināts kameras skenēšanas rāmis; preču kodu dekodēšana ierobežota ar redzamo rāmja apgabalu.
+- Rezerves dekodera zona tiek saskaņota ar rāmi arī pēc priekšskatījuma izmēra maiņas; veikala QR režīmā native dekoders izmanto pilnu kadru.
+- Atjaunināta PWA kešatmiņas versija.
+
 ## [2.55.11] — 2026-12-04
 
 ### Mainīts
