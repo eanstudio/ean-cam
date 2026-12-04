@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EAN Skeneris Pro V2.55.13</title>
+  <title>EAN Skeneris Pro V2.55.14</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -111,6 +111,9 @@
       cursor: pointer;
     }
     #appHeader > div:first-child button:disabled { cursor: not-allowed; }
+    @media (max-width: 379px) {
+      #catalogStatsPrefix { display: none; }
+    }
     @supports (-webkit-touch-callout: none) {
       #appHeader {
         padding-top: 28px;
@@ -121,14 +124,11 @@
     @media (max-height: 600px) {
       #cameraBoxContainer { height: 18vh; min-height: 8.5rem; max-height: none; aspect-ratio: auto; }
       main { gap: 0.375rem; }
-      #catalogStatusCard { padding: 0.375rem 0.5rem; }
     }
     @media (max-height: 450px) {
       #cameraBoxContainer { height: 12vh; }
       main { gap: 0.125rem; padding-top: 0.125rem; padding-bottom: 0.125rem; }
       main > div.grid button { padding-top: 0.1rem; padding-bottom: 0.1rem; }
-      #catalogStatusCard { padding-top: 0.25rem; padding-bottom: 0.25rem; }
-      #catalogSyncStatus { display: none; }
       main > div.flex-1 { padding: 0.375rem; }
       main > div.flex-1 > div:first-child button { min-height: 1.75rem; padding: 0.2rem 0.5rem; }
     }
@@ -238,6 +238,7 @@
       <span class="min-w-0 flex-1">
         <span id="currentRoomText" class="block truncate text-sm font-bold leading-5 text-slate-100">...</span>
       </span>
+      <span id="catalogStatsText" class="shrink-0 text-[11px] text-slate-400 tabular-nums whitespace-nowrap" role="status" aria-live="polite">Nav bāzes</span>
       <span class="inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-indigo-300/25 bg-indigo-400/10 px-2.5 text-[10px] font-semibold text-indigo-100 shadow-sm transition group-hover:bg-indigo-400/15 group-active:scale-[0.98]">
         <span>Mainīt</span>
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5">
@@ -351,12 +352,6 @@
       <button type="button" id="barcodeFilterBtn" onclick="toggleBarcodeFilter()" disabled aria-pressed="false" aria-label="Atļaut citus svītrkodu formātus vienam skenējumam" class="min-h-[44px] py-2.5 px-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-2xl shadow-lg border border-white/10 flex items-center justify-center transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
         EAN / UPC
       </button>
-    </div>
-
-    <div id="catalogStatusCard" class="flex min-w-0 shrink-0 items-center gap-1 px-1 py-0.5 text-[10px] font-mono leading-4 text-slate-400">
-      <span id="catalogStatsText" class="shrink-0 whitespace-nowrap text-slate-400">Bāze: 0 preces</span>
-      <span class="shrink-0 text-slate-600" aria-hidden="true">•</span>
-      <span id="catalogSyncStatus" class="min-w-0 flex-1 truncate text-[10px] sm:text-[11px] text-slate-400 leading-4" role="status" aria-live="polite">Saņemšanas statuss nav zināms</span>
     </div>
 
     <!-- Saraksts -->
@@ -815,6 +810,7 @@
     };
     let localCatalog = new Map();
     let activeCatalogSyncMetadata = null;
+    let catalogDisplayRoomId = '';
     let activeScanData = null;
     let currentEditScanId = null;
     let isCameraRunning = false;
@@ -1784,6 +1780,8 @@
         activeCatalogSyncMetadata = null;
         console.error('Neizdevās ielādēt telefona kataloga versiju:', error);
       }
+      catalogDisplayRoomId = activeCatalogSyncMetadata?.roomId || getRoomId();
+      updateCatalogStatsUI();
       return count;
     }
 
@@ -1850,20 +1848,19 @@
     async function saveCatalogBatchToDb(items, recordSync = false) {
       const db = await openDb();
       const before = new Map(localCatalog);
+      const catalogGeneration = crypto.randomUUID();
       let stats;
       try {
         stats = await new Promise((resolve, reject) => {
-          const stores = recordSync ? ['catalog', 'catalogMeta'] : ['catalog'];
-          const tx = db.transaction(stores, 'readwrite');
+          const tx = db.transaction(['catalog', 'catalogMeta'], 'readwrite');
           const store = tx.objectStore('catalog');
           items.forEach(it => store.put(it));
-          if (recordSync) {
-            const metadataStore = tx.objectStore('catalogMeta');
-            const request = metadataStore.get('active');
-            request.onsuccess = () => {
-              if (request.result?.roomId === getRoomId()) metadataStore.delete('active');
-            };
-          }
+          const metadataStore = tx.objectStore('catalogMeta');
+          const request = metadataStore.get('active');
+          request.onsuccess = () => {
+            const previous = request.result?.roomId === getRoomId() ? request.result : {};
+            metadataStore.put({ ...previous, roomId: getRoomId(), catalogVersion: '', catalogChangeVersion: '', catalogGeneration }, 'active');
+          };
           tx.oncomplete = () => {
             let added = 0;
             let changed = 0;
@@ -1883,17 +1880,17 @@
       } finally {
         db.close();
       }
+      activeCatalogSyncMetadata = null;
       if (recordSync) {
-        activeCatalogSyncMetadata = null;
         saveCatalogSyncSummary({ ...stats, removed: 0, receivedAt: Date.now(), sourceModifiedAt: 0, sourceDate: '' });
       }
     }
 
     function formatCatalogSourceDate(timestamp) {
       const date = new Date(timestamp);
-      return Number.isFinite(date.getTime())
-        ? date.toLocaleString('lv-LV', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-        : 'datums nav norādīts';
+      if (!Number.isFinite(date.getTime())) return '';
+      const pad = value => String(value).padStart(2, '0');
+      return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     }
 
     function getCatalogSyncSummaryKey(roomId = getRoomId()) {
@@ -1903,34 +1900,41 @@
     function saveCatalogSyncSummary(summary) {
       const roomId = summary.roomId || getRoomId();
       localStorage.setItem(getCatalogSyncSummaryKey(roomId), JSON.stringify({ ...summary, roomId }));
+      catalogDisplayRoomId = roomId;
       updateCatalogStatsUI();
+      renderRecentScans();
     }
 
     function updateCatalogStatsUI() {
       const el = document.getElementById('catalogStatsText');
-      if (el) el.innerText = `Bāze: ${localCatalog.size} preces`;
-      const status = document.getElementById('catalogSyncStatus');
-      if (!status) return;
-      const compactStatusClass = 'min-w-0 flex-1 truncate text-[10px] sm:text-[11px] leading-4';
+      if (!el) return;
+      el.replaceChildren();
+      el.removeAttribute('title');
+      if (!localCatalog.size || catalogDisplayRoomId !== getRoomId()) {
+        el.textContent = 'Nav bāzes';
+        return;
+      }
+      const prefix = document.createElement('span');
+      prefix.id = 'catalogStatsPrefix';
+      prefix.textContent = 'Bāze: ';
+      el.appendChild(prefix);
+      let dateText = '';
       try {
         const summary = JSON.parse(localStorage.getItem(getCatalogSyncSummaryKey()) || 'null');
-        if (summary && Number.isFinite(summary.receivedAt)) {
-          const sourceDate = summary.sourceDate || (summary.sourceModifiedAt
-            ? formatCatalogSourceDate(summary.sourceModifiedAt)
-            : new Date(summary.receivedAt).toLocaleString('lv-LV', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
-          const removedText = summary.removed > 0 ? ` · −${summary.removed} noņemtas` : '';
-          status.innerText = `1C faila datums: ${sourceDate} · +${summary.added} jaunas · ${summary.changed} mainītas${removedText}`;
-          status.className = `${compactStatusClass} text-slate-400`;
+        const metadata = activeCatalogSyncMetadata?.roomId === getRoomId() ? activeCatalogSyncMetadata : null;
+        const sourceDate = summary?.sourceDate || metadata?.sourceDate || '';
+        const match = sourceDate.match(/(\d{2})\.(\d{2})(?:\.\d{4}\.?)?\s+(\d{2}:\d{2})/);
+        if (match) {
+          dateText = `${match[1]}.${match[2]} ${match[3]}`;
         } else {
-          status.innerText = localCatalog.size ? 'Bāzes saņemšanas laiks nav zināms' : 'Bāze vēl nav saņemta';
-          status.className = `${compactStatusClass} text-slate-400`;
+          const timestamp = summary?.sourceModifiedAt || metadata?.sourceModifiedAt || summary?.receivedAt || metadata?.receivedAt;
+          if (timestamp) dateText = formatCatalogSourceDate(timestamp);
         }
       } catch (error) {
         console.error('Neizdevās nolasīt bāzes saņemšanas kopsavilkumu:', error);
-        status.innerText = 'Neizdevās nolasīt bāzes atjauninājuma statusu';
-        status.className = `${compactStatusClass} text-red-300`;
+        el.title = 'Neizdevās nolasīt bāzes atjauninājuma datumu';
       }
-      status.title = status.innerText;
+      el.appendChild(document.createTextNode(`${localCatalog.size.toLocaleString('lv-LV')}${dateText ? ` · ${dateText}` : ''}`));
     }
 
     function hasCurrentCatalogForRoom(roomId = getRoomId()) {
@@ -1942,10 +1946,11 @@
       const hasCurrentRoomCatalog = hasCurrentCatalogForRoom(roomId);
       return {
         catalogGz: typeof DecompressionStream !== 'undefined',
-        catalogProtocolVersion: 2,
-        catalogVersion: hasCurrentRoomCatalog ? metadata.catalogVersion : '',
-        catalogModifiedAt: hasCurrentRoomCatalog ? metadata.sourceModifiedAt : 0,
-        catalogSourceDate: hasCurrentRoomCatalog ? metadata.sourceDate : ''
+        catalogProtocolVersion: 3,
+        catalogVersion: hasCurrentRoomCatalog ? (metadata.catalogVersion || '') : '',
+        catalogChangeVersion: hasCurrentRoomCatalog ? (metadata.catalogChangeVersion || '') : '',
+        catalogModifiedAt: hasCurrentRoomCatalog ? (metadata.sourceModifiedAt || 0) : 0,
+        catalogSourceDate: hasCurrentRoomCatalog ? (metadata.sourceDate || '') : ''
       };
     }
 
@@ -1993,6 +1998,8 @@
       const { transferId, chunkIndex, totalChunks, items, sourceModifiedAt, sourceDate } = payload;
       const isMetadataUpdate = transferType === 'metadata';
       const validVersion = value => typeof value === 'string' && /^sha256-v1-[a-f0-9]{64}$/.test(value);
+      const validChangeVersion = value => typeof value === 'string' && /^(?:catalog-[a-zA-Z0-9_-]{1,120}|sha256-v1-[a-f0-9]{64})$/.test(value);
+      const hasChangeVersion = Object.prototype.hasOwnProperty.call(payload, 'catalogChangeVersion');
       if (
         typeof transferId !== 'string' || !/^catalog-[a-zA-Z0-9_-]{1,120}$/.test(transferId) ||
         !['full', 'delta', 'metadata'].includes(transferType) ||
@@ -2007,7 +2014,15 @@
         (transferType === 'delta' && (!validVersion(payload.catalogVersion) || !validVersion(payload.baseCatalogVersion))) ||
         (isMetadataUpdate && (!validVersion(payload.catalogVersion) || !validVersion(payload.baseCatalogVersion))) ||
         (payload.catalogVersion && !validVersion(payload.catalogVersion)) ||
-        items.some(item => !item || typeof item.ean !== 'string' || !item.ean.trim() || typeof item.nosaukums !== 'string' || !item.nosaukums.trim())
+        (hasChangeVersion && (!validVersion(payload.catalogVersion) || !validChangeVersion(payload.catalogChangeVersion))) ||
+        (hasChangeVersion && transferType === 'delta' && !validChangeVersion(payload.baseCatalogChangeVersion)) ||
+        items.some(item => !item || typeof item.ean !== 'string' || !item.ean.trim() ||
+          typeof item.nosaukums !== 'string' ||
+          !['string', 'number'].includes(typeof (item.cena ?? item.cenaEur)) ||
+          String(item.cena ?? item.cenaEur).trim() === '' ||
+          !Number.isFinite(Number(item.cena ?? item.cenaEur)) ||
+          (item.atlikums != null && item.atlikums !== '' &&
+           (!['string', 'number'].includes(typeof item.atlikums) || !Number.isFinite(Number(item.atlikums)))))
       ) {
         throw new Error('Saņemta nederīga preču bāzes pārraides daļa.');
       }
@@ -2018,7 +2033,15 @@
         if (
           appliedMetadata?.roomId === roomId &&
           appliedMetadata.lastTransferId === transferId &&
-          appliedMetadata.catalogVersion === payload.catalogVersion
+          appliedMetadata.lastTransferType === transferType &&
+          appliedMetadata.catalogVersion === payload.catalogVersion &&
+          (appliedMetadata.catalogChangeVersion || '') === (payload.catalogChangeVersion || '') &&
+          appliedMetadata.lastBaseCatalogVersion === (payload.baseCatalogVersion || '') &&
+          appliedMetadata.lastBaseCatalogChangeVersion === (payload.baseCatalogChangeVersion || '') &&
+          appliedMetadata.lastTotalChunks === totalChunks &&
+          appliedMetadata.lastTotalItems === payload.totalItems &&
+          appliedMetadata.sourceModifiedAt === sourceModifiedAt &&
+          appliedMetadata.sourceDate === sourceDate
         ) return true;
       }
 
@@ -2039,6 +2062,8 @@
             roomId,
             baseCatalogVersion: payload.baseCatalogVersion || '',
             catalogVersion: payload.catalogVersion || '',
+            catalogChangeVersion: payload.catalogChangeVersion || '',
+            baseCatalogChangeVersion: payload.baseCatalogChangeVersion || '',
             items,
             sourceModifiedAt,
             sourceDate,
@@ -2057,10 +2082,9 @@
           const countRequest = transfersIndex.count(transferId);
           countRequest.onsuccess = () => {
             const receivedCount = countRequest.result;
-            const progress = document.getElementById('catalogSyncStatus');
+            const progress = document.getElementById('catalogStatsText');
             if (progress && receivedCount < totalChunks) {
-              progress.innerText = `Saņem bāzi: ${receivedCount} no ${totalChunks} daļām`;
-              progress.className = 'text-[11px] sm:text-xs text-sky-300 leading-snug break-words';
+              progress.textContent = `Saņem bāzi: ${receivedCount}/${totalChunks}`;
             }
             if (receivedCount < totalChunks) return;
             const request = transfersIndex.getAll(transferId);
@@ -2076,30 +2100,41 @@
                   chunk.roomId !== roomId ||
                   chunk.baseCatalogVersion !== (payload.baseCatalogVersion || '') ||
                   chunk.catalogVersion !== (payload.catalogVersion || '') ||
+                  chunk.catalogChangeVersion !== (payload.catalogChangeVersion || '') ||
+                  chunk.baseCatalogChangeVersion !== (payload.baseCatalogChangeVersion || '') ||
                   chunk.sourceModifiedAt !== sourceModifiedAt ||
                   chunk.sourceDate !== sourceDate
                 )
-              ) return;
+              ) {
+                tx.abort();
+                return;
+              }
               chunks = Array.from({ length: totalChunks }, (_, index) => uniqueChunks.get(index));
-              if (chunks.some(chunk => !chunk)) return;
+              if (chunks.some(chunk => !chunk)) {
+                tx.abort();
+                return;
+              }
               const receivedItems = chunks.flatMap(chunk => chunk.items);
               const receivedEans = new Set();
               if (
                 receivedItems.length !== payload.totalItems ||
                 receivedItems.some(item => {
                   if (!item || typeof item.ean !== 'string' || !item.ean.trim() ||
-                      typeof item.nosaukums !== 'string' || !item.nosaukums.trim() ||
+                      typeof item.nosaukums !== 'string' ||
                       receivedEans.has(item.ean)) return true;
                   receivedEans.add(item.ean);
                   return false;
                 })
-              ) return;
+              ) {
+                tx.abort();
+                return;
+              }
               isComplete = true;
             };
           };
+          tx.onabort = () => reject(tx.error || new Error('Kataloga daļas nesakrīt vai pārraide tika pārtraukta.'));
           tx.oncomplete = resolve;
           tx.onerror = () => reject(tx.error || new Error('Neizdevās saglabāt saņemtās kataloga daļas.'));
-          tx.onabort = () => reject(tx.error || new Error('Kataloga daļu saglabāšana tika pārtraukta.'));
         });
       } finally {
         db.close();
@@ -2107,6 +2142,9 @@
       if (!isComplete) return false;
 
       const incomingItems = chunks.flatMap(chunk => chunk.items);
+      incomingItems.forEach(item => {
+        if (item.cena == null) item.cena = item.cenaEur;
+      });
       const currentDb = await openDb();
       let currentItems = [];
       let currentMetadata = null;
@@ -2129,7 +2167,11 @@
       const currentRoomCatalog = new Map(currentRoomItems.map(item => [String(item.ean), item]));
       const nextCatalog = new Map(transferType === 'full' ? [] : currentRoomCatalog);
       const currentVersion = currentMetadata?.roomId === roomId ? currentMetadata.catalogVersion : '';
-      if ((transferType === 'delta' || isMetadataUpdate) && currentVersion !== payload.baseCatalogVersion) {
+      const currentChangeVersion = currentMetadata?.roomId === roomId ? (currentMetadata.catalogChangeVersion || '') : '';
+      if ((transferType === 'delta' || isMetadataUpdate) &&
+          (currentVersion !== payload.baseCatalogVersion ||
+           (hasChangeVersion && transferType === 'delta' && currentChangeVersion !== payload.baseCatalogChangeVersion) ||
+           (isMetadataUpdate && (payload.catalogChangeVersion || '') !== currentChangeVersion))) {
         await deleteCatalogTransferChunks(transferId);
         const mismatch = new Error('Telefona kataloga sākuma versija nesakrīt; nepieciešama pilna sinhronizācija.');
         mismatch.code = 'catalog_base_version_mismatch';
@@ -2150,6 +2192,9 @@
       }
 
       const summary = { added: 0, changed: 0, removed: 0, receivedAt: Date.now(), sourceModifiedAt, sourceDate, roomId };
+      if (transferType === 'full') {
+        currentRoomCatalog.forEach((item, ean) => { if (!nextCatalog.has(ean)) summary.removed++; });
+      }
       incomingItems.forEach(item => {
         const previous = currentRoomCatalog.get(String(item.ean));
         if (!previous) summary.added++;
@@ -2157,6 +2202,7 @@
       });
 
       const writeDb = await openDb();
+      const catalogGeneration = crypto.randomUUID();
       let baseMismatch = false;
       try {
         await new Promise((resolve, reject) => {
@@ -2168,7 +2214,13 @@
           activeMetadataRequest.onsuccess = () => {
             const active = activeMetadataRequest.result || null;
             const activeVersion = active?.roomId === roomId ? active.catalogVersion : '';
-            if ((transferType === 'delta' || isMetadataUpdate) && activeVersion !== payload.baseCatalogVersion) {
+            const activeChangeVersion = active?.roomId === roomId ? (active.catalogChangeVersion || '') : '';
+            if (activeVersion !== currentVersion || activeChangeVersion !== currentChangeVersion ||
+                (active?.lastTransferId || '') !== (currentMetadata?.lastTransferId || '') ||
+                (active?.catalogGeneration || '') !== (currentMetadata?.catalogGeneration || '') ||
+                ((transferType === 'delta' || isMetadataUpdate) &&
+                 (activeVersion !== payload.baseCatalogVersion ||
+                  (hasChangeVersion && transferType === 'delta' && activeChangeVersion !== payload.baseCatalogChangeVersion)))) {
               baseMismatch = true;
               chunks.forEach(chunk => transfersStore.delete(chunk.key));
               return;
@@ -2180,7 +2232,14 @@
             metadataStore.put({
               roomId,
               catalogVersion,
+              catalogChangeVersion: hasChangeVersion ? payload.catalogChangeVersion : '',
+              catalogGeneration,
               lastTransferId: transferId,
+              lastTransferType: transferType,
+              lastBaseCatalogVersion: payload.baseCatalogVersion || '',
+              lastBaseCatalogChangeVersion: payload.baseCatalogChangeVersion || '',
+              lastTotalChunks: totalChunks,
+              lastTotalItems: payload.totalItems,
               sourceModifiedAt,
               sourceDate,
               receivedAt: Date.now()
@@ -2208,7 +2267,9 @@
       activeCatalogSyncMetadata = {
         roomId,
         catalogVersion,
+        catalogChangeVersion: hasChangeVersion ? payload.catalogChangeVersion : '',
         lastTransferId: transferId,
+        lastTransferType: transferType,
         sourceModifiedAt,
         sourceDate,
         receivedAt: Date.now()
@@ -2896,6 +2957,7 @@
                   sendCatalogChunkAck(payload);
                 } catch (error) {
                   console.error('Neizdevās saņemt preču bāzes daļu:', error);
+                  updateCatalogStatsUI();
                   sendCatalogChunkAck(payload, error.code === 'catalog_base_version_mismatch' ? 'base_mismatch' : 'error', error.message || 'Neizdevās saglabāt daļu.');
                 }
               }
@@ -2910,6 +2972,7 @@
                 sendCatalogChunkAck(payload);
               } catch (error) {
                 console.error('Neizdevās saņemt preču bāzes daļu:', error);
+                updateCatalogStatsUI();
                 sendCatalogChunkAck(payload, error.code === 'catalog_base_version_mismatch' ? 'base_mismatch' : 'error', error.message || 'Neizdevās saglabāt daļu.');
               }
               return;
@@ -3881,6 +3944,7 @@
         setStoreQrCameraBoxSize(false);
         document.getElementById('storeQrScanOverlay').classList.add('hidden');
         updateDeviceHeaderUI();
+        updateCatalogStatsUI();
         updateModesVisibility();
 
         const allScans = await getAllScansFromDb();
@@ -4528,6 +4592,12 @@
       flushOutbox();
     }
 
+    function isScanMissingFromCatalog(scan) {
+      const ean = String(scan.ean || '');
+      return localCatalog.size > 0 && catalogDisplayRoomId === getRoomId() && !localCatalog.has(ean) &&
+        !(/^\d{12}$/.test(ean) && isValidGtinChecksum(ean) && localCatalog.has(`0${ean}`));
+    }
+
     function renderRecentScans() {
       const list = document.getElementById('recentScansList');
       const filtered = recentScansMemory.filter(x => x.mode === appMode);
@@ -4550,14 +4620,16 @@
         const quantityText = `${it.qty} ${Number.isInteger(it.qty) ? 'gab.' : 'kg'}`;
         const priceText = `${it.price || '0.00'} €`;
         const priceColor = it.mode === 'repricing' ? 'text-amber-300' : 'text-emerald-300';
+        const missing = isScanMissingFromCatalog(it);
 
         row.setAttribute('role', 'button');
         row.tabIndex = 0;
-        row.setAttribute('aria-label', `${it.name}, ${quantityText}, ${priceText}. ${statusDescription}. Pieskaries, lai labotu.`);
+        row.setAttribute('aria-label', `${it.name}, ${quantityText}, ${priceText}. ${missing ? 'Nav bāzē. ' : ''}${statusDescription}. Pieskaries, lai labotu.`);
         row.innerHTML = `
           <div class="min-w-0 flex-1">
             <div class="flex min-w-0 items-center gap-1.5">
               <p class="scan-name min-w-0 flex-1 truncate text-sm leading-5 font-semibold text-white"></p>
+              ${missing ? '<span class="shrink-0 whitespace-nowrap rounded bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">Nav bāzē</span>' : ''}
               ${syncStatus}
             </div>
             <div class="mt-0.5 flex min-w-0 items-center justify-between gap-2">
@@ -4647,8 +4719,16 @@
         const quantity = document.createElement('span');
         quantity.className = 'shrink-0 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-xs font-bold font-mono text-emerald-300';
         quantity.textContent = `${scan.qty} ${Number.isInteger(scan.qty) ? 'gab.' : 'kg'}`;
-        button.append(details, quantity);
-        button.setAttribute('aria-label', `${scan.name || 'Prece'}, pašreizējais daudzums ${scan.qty}. Atvērt labošanai.`);
+        const missing = isScanMissingFromCatalog(scan);
+        if (missing) {
+          const badge = document.createElement('span');
+          badge.className = 'shrink-0 whitespace-nowrap rounded bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300';
+          badge.textContent = 'Nav bāzē';
+          button.append(details, badge, quantity);
+        } else {
+          button.append(details, quantity);
+        }
+        button.setAttribute('aria-label', `${scan.name || 'Prece'}, pašreizējais daudzums ${scan.qty}. ${missing ? 'Nav bāzē. ' : ''}Atvērt labošanai.`);
         button.onclick = async () => {
           document.getElementById('scanHistorySearchModal').classList.add('hidden');
           await openEditModal(scan.id);
@@ -4936,6 +5016,7 @@
         activeCatalogSyncMetadata = null;
         localStorage.removeItem(getCatalogSyncSummaryKey(roomId));
         updateCatalogStatsUI();
+        renderRecentScans();
         alert("Bāze notīrīta.");
       } catch (error) {
         if (softRefreshLocked) softRefreshFailure = softRefreshFailure || error;
@@ -5048,8 +5129,8 @@
       }
     });
 
-    const APP_UPDATE_VERSION = '2.55.13';
-    const APP_UPDATE_SUMMARY = 'V2.55.13 — Filtra poga darbību rindā un vairāk vietas preču sarakstam.';
+    const APP_UPDATE_VERSION = '2.55.14';
+    const APP_UPDATE_SUMMARY = 'V2.55.14 — Kompakta bāzes informācija un atzīmes skenējumiem, kuru vairs nav bāzē.';
     const UPDATE_SEEN_VERSION_KEY = 'ean-skeneris-update-seen-version';
     const UPDATE_RELOAD_SOURCE_KEY = 'ean-skeneris-update-reload-source';
     const UPDATE_DISMISSED_KEY = `ean-skeneris-update-dismissed-${APP_UPDATE_VERSION}`;

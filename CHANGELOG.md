@@ -2,6 +2,13 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.14] — 2026-12-04
+
+### Mainīts
+
+- Bāzes informācija pārvietota uz veikala joslu; skenējumiem, kuru vairs nav bāzē, pievienota brīdinājuma atzīme.
+- Atjaunināta PWA kešatmiņas versija un saskaņota kataloga sinhronizācija ar Admin paneli.
+
 ## [2.55.13] — 2026-12-04
 
 ### Mainīts

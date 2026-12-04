@@ -33,7 +33,7 @@ QR kodā ir veikala ID un attēlojamais nosaukums. Šī informācija nav šifrē
 
 ## Preču bāzes sinhronizācija
 
-APP saglabā kataloga satura versiju katram veikalam. Pēc sinhronizācijas tā ziņo šo versiju Admin panelim; ja kataloga saturs nav mainījies, produkti atkārtoti netiek lejupielādēti. Atjauninot bāzi, APP saņem tikai jaunās/mainītās preces, ja tās lokālā bāze sakrīt ar Admin norādīto sākuma versiju. Ja versija nav zināma vai nesakrīt, Admin var drošībai nosūtīt pilnu katalogu. Kataloga atjauninājums neaiztiek telefona skenējumu vēsturi vai gaidošo sinhronizācijas rindu.
+APP katram aktīvajam veikalam saglabā kataloga SHA-256 satura versiju un atsevišķu izmaiņas versiju un ziņo tās Admin panelim. Sakrītot versijām, produktus atkārtoti nesūta. Tikai jaunu/mainītu preču delta izmanto, ja tālruņa sākuma versijas atbilst, dzēšanu nav un izmaiņu ir mazāk par 50% kataloga; citādi sūta pilnu katalogu. Pilnu katalogu kopā ar abām versijām piemēro atomiski, saglabājot arī tukšus nosaukumus un noņemot vecos EAN. Nepabeigta vai nederīga pārraide veco katalogu nemaina; kataloga transakcija neaiztiek skenējumu vēsturi vai gaidošo sinhronizācijas rindu. Vecāks Admin var turpināt sūtīt esošajā formātā.
 
 ## Lokāla palaišana
 
