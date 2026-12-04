@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>EAN Skeneris Pro V2.55.12</title>
+  <title>EAN Skeneris Pro V2.55.13</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -55,8 +55,9 @@
     }
     #reader video { object-fit: cover !important; border-radius: 1.5rem; width: 100% !important; height: 100% !important; }
     #reader.html5-camera video { object-fit: fill !important; }
-    #cameraPreview { position: absolute; inset: 0 0 3.25rem 0; }
-    #cameraBoxContainer.store-qr-mode #cameraPreview { bottom: 0; }
+    #cameraPreview { position: absolute; inset: 0; }
+    #cameraBoxContainer { height: max(9rem, calc(min(75vw - 1.125rem, 33vh) - 3.25rem)); aspect-ratio: auto; }
+    #cameraBoxContainer.store-qr-mode { height: auto; aspect-ratio: 4 / 3; }
     #cameraReticle { left: 5% !important; right: 5% !important; top: 17.5% !important; bottom: 17.5% !important; border: 0 !important; padding: 0 !important; }
     .numbtn:active { transform: scale(0.92); background-color: rgba(255, 255, 255, 0.25); }
     .smooth-scroll-list { -webkit-overflow-scrolling: touch; contain: content; }
@@ -292,8 +293,6 @@
         </div>
       </div>
 
-      <button type="button" id="barcodeFilterBtn" onclick="toggleBarcodeFilter()" aria-pressed="false" aria-label="Atļaut citus svītrkodu formātus vienam skenējumam" class="hidden absolute bottom-2 right-2 z-20 min-h-[44px] min-w-[44px] px-3 rounded-full bg-slate-900/75 text-slate-200 backdrop-blur-sm border border-white/15 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">EAN / UPC</button>
-
       <div id="storeQrScanOverlay" class="hidden absolute inset-x-3 top-3 z-40 bg-indigo-950/95 border border-indigo-300/40 rounded-2xl p-3 shadow-xl">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
@@ -349,9 +348,8 @@
         <span class="text-base">🔍</span>
         <span class="uppercase font-mono tracking-tight text-[11px] truncate">Meklēt</span>
       </button>
-      <button type="button" id="rapidScanToggleBtn" onclick="toggleRapidScanMode()" class="py-2.5 px-2 bg-slate-800 hover:bg-slate-700 active:brightness-90 text-slate-300 font-bold text-xs rounded-2xl shadow-lg border border-white/10 flex items-center justify-center gap-1.5 transition-colors duration-150" title="Ieslēdzot katrs skenējums uzreiz pieskaita vienu vienību" aria-pressed="false">
-        <span class="text-base" id="rapidScanIcon">⚡</span>
-        <span class="w-12 shrink-0 text-center uppercase font-mono tracking-tight text-[10px] sm:text-[11px] whitespace-nowrap" id="rapidScanLabel">+1 izsl.</span>
+      <button type="button" id="barcodeFilterBtn" onclick="toggleBarcodeFilter()" disabled aria-pressed="false" aria-label="Atļaut citus svītrkodu formātus vienam skenējumam" class="min-h-[44px] py-2.5 px-2 bg-slate-800 text-slate-300 font-bold text-xs rounded-2xl shadow-lg border border-white/10 flex items-center justify-center transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+        EAN / UPC
       </button>
     </div>
 
@@ -911,36 +909,7 @@
     let appMode = localStorage.getItem('ean_app_mode') || 'inventory';
     let isSoundEnabled = localStorage.getItem('ean_sound_enabled') !== 'false';
     let isPricePromptEnabled = localStorage.getItem('ean_price_prompt') === 'true';
-    let isRapidScanEnabled = localStorage.getItem('ean_rapid_scan') === 'true';
     const OUTBOX_STORE = 'outbox';
-
-    function toggleRapidScanMode() {
-      isRapidScanEnabled = !isRapidScanEnabled;
-      localStorage.setItem('ean_rapid_scan', isRapidScanEnabled ? 'true' : 'false');
-      updateRapidScanUI();
-      if (isRapidScanEnabled) {
-        playAudioTone('success');
-        triggerHaptic('short');
-      }
-    }
-
-    function updateRapidScanUI() {
-      const btn = document.getElementById('rapidScanToggleBtn');
-      const label = document.getElementById('rapidScanLabel');
-      if (!btn || !label) return;
-      btn.setAttribute('aria-pressed', isRapidScanEnabled ? 'true' : 'false');
-      if (isRapidScanEnabled) {
-        btn.classList.remove('bg-slate-800', 'hover:bg-slate-700', 'text-slate-300', 'border-white/10');
-        btn.classList.add('bg-amber-500', 'text-black', 'border-amber-300');
-        label.textContent = '+1 iesl.';
-        btn.title = "Ātrais režīms ieslēgts: katrs skenējums uzreiz pieskaita vienu vienību.";
-      } else {
-        btn.classList.remove('bg-amber-500', 'text-black', 'border-amber-300');
-        btn.classList.add('bg-slate-800', 'hover:bg-slate-700', 'text-slate-300', 'border-white/10');
-        label.textContent = '+1 izsl.';
-        btn.title = "Ātrais režīms izslēgts: pēc skenēšanas var norādīt daudzumu.";
-      }
-    }
 
     function triggerScanFlash() {
       const frame = document.getElementById('cameraBoxContainer');
@@ -3267,13 +3236,13 @@
     function updateBarcodeFilterUI() {
       const button = document.getElementById('barcodeFilterBtn');
       if (!button) return;
-      button.classList.toggle('hidden', !isCameraRunning || cameraController.paused || isScanningStoreQr);
+      button.disabled = !isCameraRunning || cameraController.paused || isCameraAsleep || isScanningStoreQr;
       button.textContent = allowAnyBarcodeOnce ? 'VISI (1x)' : 'EAN / UPC';
       button.setAttribute('aria-pressed', String(allowAnyBarcodeOnce));
       button.setAttribute('aria-label', allowAnyBarcodeOnce
         ? 'Atjaunot EAN un UPC skenēšanu'
         : 'Atļaut citus svītrkodu formātus vienam skenējumam');
-      for (const name of ['bg-slate-900/75', 'text-slate-200', 'backdrop-blur-sm', 'border', 'border-white/15']) {
+      for (const name of ['bg-slate-800', 'text-slate-300', 'font-bold']) {
         button.classList.toggle(name, !allowAnyBarcodeOnce);
       }
       for (const name of ['bg-amber-500', 'text-slate-950', 'font-semibold']) {
@@ -3292,7 +3261,7 @@
     }
 
     function toggleBarcodeFilter() {
-      if (!isCameraRunning || cameraController.paused || isScanningStoreQr) return;
+      if (!isCameraRunning || cameraController.paused || isCameraAsleep || isScanningStoreQr) return;
       if (allowAnyBarcodeOnce) {
         resetBarcodeFilter();
         return;
@@ -3683,9 +3652,8 @@
     function pauseCamera() {
       document.getElementById('cameraPausedOverlay').classList.remove('hidden');
       document.getElementById('scanLaserLine').classList.add('hidden');
-      pendingBarcodeConfirmation = null;
       cameraController.paused = true;
-      updateBarcodeFilterUI();
+      resetBarcodeFilter();
       if (cameraController.engine === 'native' && isCameraRunning) {
         clearTimeout(cameraController.detectionTimer);
         cameraController.detectionTimer = null;
@@ -3771,6 +3739,7 @@
         document.getElementById(id)?.classList.add('hidden');
       });
       isScanningStoreQr = true;
+      resetBarcodeFilter();
       setStoreQrCameraBoxSize(true);
       if (!cameraController.detector) {
         cameraController.detector = await createNativeBarcodeDetector();
@@ -4058,50 +4027,6 @@
       if (appMode === 'repricing') {
         isScanCooldown = true;
         await openQtyModalVariantsB(cleanEan, name, basePriceEur, !item, 'price', catalogEan);
-        return;
-      }
-
-      // Režīms: Inventūra ar ieslēgtu ātro +1 skenēšanu
-      if (appMode === 'inventory' && isRapidScanEnabled) {
-        isScanCooldown = true;
-        lastScannedCode = cleanEan;
-        lastScannedTime = now;
-        const record = {
-          id: 'inv_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
-          deviceId: getDeviceId(),
-          workerName: getWorkerName(),
-          allowInventoryPriceEdit: isPricePromptEnabled,
-          ean: cleanEan,
-          name: name,
-          basePrice: basePriceEur,
-          price: basePriceEur,
-          qty: 1,
-          isUnknown: !item,
-          photos: [],
-          photoBase64: null,
-          mode: 'inventory',
-          timestamp: Date.now(),
-          synced: false
-        };
-
-        try {
-          await saveScanToDb(record);
-        } catch (error) {
-          if (softRefreshLocked) softRefreshFailure = softRefreshFailure || error;
-          isScanCooldown = false;
-          lastScannedCode = '';
-          lastScannedTime = 0;
-          showScanToast('Neizdevās saglabāt skenējumu', cleanEan, basePriceEur, null, 2200, 'Mēģini skenēt vēlreiz');
-          return;
-        }
-        rememberRecentScan(record);
-        renderRecentScans();
-        playAudioTone(item ? 'success' : 'warning');
-        triggerHaptic('short');
-        showScanToast(name, cleanEan, basePriceEur, 1, 1400, getPhoneStockDisplayText(item, 'inventory'));
-        sendScanToMqtt(record);
-        updateSyncQueueBadge();
-        setTimeout(() => { isScanCooldown = false; }, 900);
         return;
       }
 
@@ -5123,8 +5048,8 @@
       }
     });
 
-    const APP_UPDATE_VERSION = '2.55.12';
-    const APP_UPDATE_SUMMARY = 'V2.55.12 — Lielāks kameras rāmis un skenēšana tikai tā robežās.';
+    const APP_UPDATE_VERSION = '2.55.13';
+    const APP_UPDATE_SUMMARY = 'V2.55.13 — Filtra poga darbību rindā un vairāk vietas preču sarakstam.';
     const UPDATE_SEEN_VERSION_KEY = 'ean-skeneris-update-seen-version';
     const UPDATE_RELOAD_SOURCE_KEY = 'ean-skeneris-update-reload-source';
     const UPDATE_DISMISSED_KEY = `ean-skeneris-update-dismissed-${APP_UPDATE_VERSION}`;
@@ -5306,7 +5231,6 @@
       initIosInstallHint();
       checkWorkerSessionOnStartup();
       updateModesVisibility();
-      updateRapidScanUI();
       updateCameraControlUI();
       resetActivityTimer();
 

@@ -2,6 +2,15 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.13] — 2026-12-04
+
+### Mainīts
+
+- Svītrkodu filtra poga pārvietota darbību rindā; kameras apturēšanas laikā tā paliek redzama, bet nav aktīva.
+- Noņemta rezervētā kameras josla un atbrīvota vieta skenēto preču sarakstam.
+- Ātrā +1 inventūras skenēšana ir atspējota; pēc skenēšanas norāda daudzumu.
+- Atjaunināta PWA kešatmiņas versija.
+
 ## [2.55.12] — 2026-12-04
 
 ### Mainīts
