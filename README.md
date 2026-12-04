@@ -23,7 +23,7 @@ EAN Skeneris ir mobilā svītrkodu skenera tīmekļa lietotne (PWA). Tā darboja
 7. Ja savienojums pēc zvana vai atgriešanās lietotnē neatjaunojas, augšējā joslā izvēlies **Atjaunot savienojumu**. Lietotne droši pabeidz iesāktās datu saglabāšanas un pārlādējas; nenosūtītās darbības paliek ierīcē. Nepabeigta ievade var tikt zaudēta. Bezsaistē ārējās bibliotēkas pēc pārlādes var nebūt pieejamas.
 8. Augšējā joslā pie darbinieka vārda smilšu pulkstenis rāda nosūtīšanu gaidošo darbību skaitu. Savienojuma statuss norāda pieejamu sakaru kanālu, nevis garantē, ka admin panelis ir atvērts. Cenu pārbaudē vienu un to pašu nepārtraukti redzamu svītrkodu atkārtoti neapstiprina; lai to pārbaudītu vēlreiz, izņem kodu no kameras skata un tad noskenē no jauna.
 
-Kamera pēc noklusējuma pieņem EAN-13, EAN-8, UPC-A un UPC-E ar derīgu kontrolciparu. Ja UPC-A katalogā nav atrodams, tiek meklēts arī 13 ciparu kods ar nulli priekšā; skenējumā saglabā nolasīto kodu. Lai vienreiz noskenētu 14 ciparu ITF (EAN-14) vai CODE-128, kameras priekšskatījumā nospied **EAN / UPC**: poga rāda **VISI (1x)**. Šos formātus kamera apstiprina pēc diviem vienādiem nolasījumiem 500 ms laikā; pēc skenējuma vai 20 sekundēm atkal tiek izmantots EAN / UPC filtrs. Filtrs atiestatās arī, apturot kameru vai mainot skenera režīmu vai pārlūka cilni. Ar pogu **KODS** joprojām var ievadīt arī īsus preču kodus.
+Kamera pēc noklusējuma pieņem EAN-13, EAN-8, UPC-A un UPC-E ar derīgu kontrolciparu. Ja UPC-A katalogā nav atrodams, tiek meklēts arī 13 ciparu kods ar nulli priekšā; skenējumā saglabā nolasīto kodu. Lai vienreiz noskenētu 14 ciparu ITF (EAN-14) vai CODE-128, kameras priekšskatījumā nospied **EAN / UPC**: poga rāda **VISI (1x)**. Jebkuram kameras kodam nepieciešami divi vienādi nolasījumi 350 ms laikā, ja prece ir katalogā, vai trīs 500 ms laikā, ja tās nav. Pēc skenējuma vai 20 sekundēm atkal tiek izmantots EAN / UPC filtrs. Filtrs atiestatās arī, apturot kameru vai mainot skenera režīmu vai pārlūka cilni. Ar pogu **KODS** joprojām var ievadīt arī īsus preču kodus.
 
 Kataloga meklētājā kodu, ko nevar attēlot kā svītrkodu, nemainot tā vērtību, rāda kā tekstu ar brīdinājumu.
 
@@ -66,6 +66,8 @@ Admin paneļa labās puses panelī cilne **Notikumi** rāda skenēšanas un admi
 - Pēc lietotnes atjaunināšanas atver to tiešsaistē vai pārlādē lapu, lai pārlūks saņemtu jauno versiju.
 
 Servisa darbinieks instalēšanas laikā kešo sākuma lapu, manifestu, servisa darbinieku un visas lokālās ikonas. Pēc sekmīgas instalēšanas šie resursi ir pieejami bezsaistē. Tas nenozīmē, ka visas funkcijas ir pieejamas bez interneta: ārējās CDN bibliotēkas var nebūt pieejamas bezsaistē, un kataloga atjaunināšanai un sinhronizācijai vajadzīgs savienojums. Skenējumi un neizsūtītās darbības tiek glabātas ierīcē, līdz tās var sinhronizēt.
+
+Ja sākuma lapas ielāde tīkla kļūdas vai lēna savienojuma dēļ nepabeidzas trīs sekundēs, lietotne mēģina atvērt iepriekš kešoto lapu. Atjauninājuma izmaiņu apraksts tiek rādīts pēc apstiprināšanas un sekmīgas pārlādes.
 
 ## Admin paneļa veikalu profili
 

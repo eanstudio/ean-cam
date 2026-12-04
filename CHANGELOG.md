@@ -2,6 +2,14 @@
 
 Šeit hronoloģiski fiksē lietotājam nozīmīgas izmaiņas. Jaunākās izmaiņas ir augšā. **Unreleased** sadaļā ir tikai vēl nepublicētas izmaiņas. Publicētu izmaiņu sadaļām piešķir laidiena versiju un datumu, kad ir saskaņota un atjaunināta lietotnes versija.
 
+## [2.55.10] — 2026-12-04
+
+### Mainīts
+
+- Kameras skenējumu apstiprina pēc diviem vai trim vienādiem nolasījumiem atkarībā no tā, vai prece ir katalogā; paplašināta skenēšanas josla.
+- Vāja tīkla gadījumā sākuma lapu pēc trīs sekundēm mēģina atvērt no PWA kešatmiņas.
+- Atjauninājuma izmaiņu aprakstu rāda pēc jaunās versijas pārlādes; atjaunināta PWA kešatmiņas versija.
+
 ## [2.55.9] — 2026-12-04
 
 ### Mainīts
